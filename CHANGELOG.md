@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.5](https://github.com/haau3/haau3-go/compare/v0.4.4...v0.4.5) (2026-11-30)
+
+
+### Features
+
+* the API's spec at 1.0.0-preview.44 ([#84](https://github.com/haau3/haau3-go/issues/84)) ([33a9a89](https://github.com/haau3/haau3-go/commit/33a9a899c48e7b0cce9a2857a0cc8f63c5a6791d))
+
 ## [0.4.4](https://github.com/haau3/haau3-go/compare/v0.4.3...v0.4.4) (2026-11-25)
 
 
