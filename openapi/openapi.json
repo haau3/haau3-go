@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "haau3 Platform API",
-    "version": "1.0.0-preview.44",
+    "version": "1.0.0-preview.45",
     "description": "The haau3 platform API is in preview: it may change as we build, usually to add features or improve performance. Endpoints require an API key, sent as `Authorization: Bearer <key>`. Requests without a valid key return 401. Create a key in the dashboard at https://platform.haau3.com; a new organization starts on the free Developer plan. From 2026-11-02 a request past one of its plan's limits (requests a minute on every plan, requests a month on Developer) returns 429 with `Retry-After`. Every service is on the FHIR R4 base at `/v1/fhir/r4`, and every error is a FHIR `OperationOutcome`; https://docs.haau3.com/errors lists every status, whether to retry it, and what a method a path does not take answers."
   },
   "servers": [
@@ -417,7 +417,7 @@
                                   "documentation": "Results are paged. `_count` sets the page size (1 to 100); a larger value is refused rather than quietly reduced. Follow `link` with relation `next` to continue. The cursor it carries is opaque and must not be constructed or modified."
                                 }
                               ],
-                              "documentation": "Healthcare providers, payers and insurance networks. A search needs a name, an NPI, a parent (`partof`), an id, or `type=ntwk` or `type=pay`; other types, `active` and the address parameters narrow it. `_revinclude` brings the roles, affiliations, locations and endpoints that point at each match."
+                              "documentation": "Healthcare providers, payers and insurance networks. A search needs a name, an NPI, a parent (`partof`), an id, or `type=ntwk` or `type=pay`; other types, `active` and the address parameters narrow it. `_revinclude` brings the roles, affiliations, locations and endpoints that point at each match. A Medicare Part D plan's pharmacy networks are read by id, and no `Organization` search lists them: `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. A read answers an `Organization` typed `ntwk`, named for the plan and the kind, with its contract's name in `partOf` as CMS's file writes it, the contract year as HL7's organization-period extension, the CMS file in `meta.source` and the last day it covers in the `lastSourceSync` extension on `meta`. A plan CMS's file for the month does not hold, and a kind the plan lists no pharmacy of, each answer 404 and say which. The directory's own searches refuse a Part D network's id."
                             },
                             {
                               "type": "OrganizationAffiliation",
@@ -504,19 +504,19 @@
                                   "name": "network",
                                   "definition": "http://hl7.org/fhir/us/ndh/SearchParameter/healthcareservice-network",
                                   "type": "reference",
-                                  "documentation": "The services the directory lists in one insurance network. Cannot be used on its own: send it beside `location`. A search that breaks this rule is refused before the directory is asked. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service returned. An address on another server is refused."
+                                  "documentation": "The services in one insurance network, one network a search. On the directory's own search, the services the directory lists in the network; there it cannot be used on its own, so send it beside `location`. On a pharmacy search, the pharmacies one of a Medicare Part D plan's networks lists. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service returned. An address on another server is refused."
                                 },
                                 {
                                   "name": "service-category",
                                   "definition": "http://hl7.org/fhir/SearchParameter/HealthcareService-service-category",
                                   "type": "token",
-                                  "documentation": "`pharm`, bare or as `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy, of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state."
+                                  "documentation": "`pharm`, bare or as `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy, of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name."
                                 },
                                 {
                                   "name": "specialty",
                                   "definition": "http://hl7.org/fhir/SearchParameter/HealthcareService-specialty",
                                   "type": "token",
-                                  "documentation": "A NUCC pharmacy code, bare or as `http://nucc.org/provider-taxonomy|{code}`, or several separated by commas to find pharmacies of any of those kinds: for example `3336C0003X` (community or retail) or `3336M0002X` (mail order). Starts a pharmacy search. A pharmacy may carry only the general code 333600000X or only a specific one, so send `333600000X,3336C0003X` to find either, or `service-category=pharm` for every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X, 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X, 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state."
+                                  "documentation": "A NUCC pharmacy code, bare or as `http://nucc.org/provider-taxonomy|{code}`, or several separated by commas to find pharmacies of any of those kinds: for example `3336C0003X` (community or retail) or `3336M0002X` (mail order). Starts a pharmacy search. A pharmacy may carry only the general code 333600000X or only a specific one, so send `333600000X,3336C0003X` to find either, or `service-category=pharm` for every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X, 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X, 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name."
                                 },
                                 {
                                   "name": "location.address-state",
@@ -578,7 +578,7 @@
                                   "documentation": "Results are paged. `_count` sets the page size (1 to 100); a larger value is refused rather than quietly reduced. Follow `link` with relation `next` to continue. The cursor it carries is opaque and must not be constructed or modified."
                                 }
                               ],
-                              "documentation": "Two searches. The directory's services: its service records name a network and, for a few, a location; none names an organization. That search needs a location or an id, and `network` needs a location beside it. And pharmacies, modelled as NDH 2.0.0 models them: a pharmacy service (category `pharm`, its NUCC codes as `specialty`) provided by an organization at a store. A pharmacy search starts with `service-category=pharm` or a NUCC pharmacy `specialty`. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state. Results come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on every page, and the searchset carries `total`. A continuation goes on in that order from the last pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES, CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly, until CMS's National Provider Directory serves them. Each resource's `meta.source` names the CMS file its record came from, which may no longer open once CMS removes it, and its `lastSourceSync` extension on `meta` the last day of NPPES data the answer holds. Each pharmacy is found and served at its primary practice address. A pharmacy's three ids, its service's, its organization's (`Organization-pharmacy-{NPI}`) and its store's, are read back from the same records, so a search and a read return the same record; they would change if the search moved to the directory. `Organization-{NPI}` is the directory's own record of an organization. A pharmacy NPPES lists as deactivated is served marked `active: false`, with its deactivation date, if it was deactivated since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A pharmacy's ids are read by id; the directory's own searches refuse them. A scheduling publisher's HealthcareService is also read here, by its id, `HealthcareService-scheduling-` and 32 hexadecimal characters, and arrives as an included resource in a Slot or Schedule search. It is not found by searching this type."
+                              "documentation": "Two searches. The directory's services: its service records name a network and, for a few, a location; none names an organization. That search needs a location or an id, and `network` needs a location beside it. And pharmacies, modelled as NDH 2.0.0 models them: a pharmacy service (category `pharm`, its NUCC codes as `specialty`) provided by an organization at a store. A pharmacy search starts with `service-category=pharm` or a NUCC pharmacy `specialty`. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name. Results come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on every page, and the searchset carries `total`. A continuation goes on in that order from the last pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES, CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly, until CMS's National Provider Directory serves them. Each resource's `meta.source` names the CMS file its record came from, which may no longer open once CMS removes it, and its `lastSourceSync` extension on `meta` the last day of NPPES data the answer holds. Each pharmacy is found and served at its primary practice address. A pharmacy's three ids, its service's, its organization's (`Organization-pharmacy-{NPI}`) and its store's, are read back from the same records, so a search and a read return the same record; they would change if the search moved to the directory. `Organization-{NPI}` is the directory's own record of an organization. A pharmacy NPPES lists as deactivated is served marked `active: false`, with its deactivation date, if it was deactivated since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A pharmacy's ids are read by id; the directory's own searches refuse them. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. Every pharmacy's service carries haau3's Part D Listing extension (`https://fhir.haau3.com/platform/StructureDefinition/part-d-listing`): `listed`, whether any Medicare Part D plan's pharmacy list names it; `asOf`, the month CMS's Part D file covers; and `contractYear`, the year that file's plans are for, which from October is the coming year. In a search narrowed by `network`, each pharmacy also names every one of that plan's networks that lists it, in NDH's Network Reference extension, so a search of a plan's retail network shows which pharmacies it prefers. CMS publishes the files monthly, and a plan can change its list from one month to the next. A list names retail and mail order pharmacies only, and can name an organization NPPES does not class as a pharmacy, which no pharmacy search returns: `InsurancePlan/{id}/$in-network` answers for one by its NPI. If the Part D files cannot be read, a search with no `network` still answers, without the extension, and its bundle says so in an `OperationOutcome` entry. A scheduling publisher's HealthcareService is also read here, by its id, `HealthcareService-scheduling-` and 32 hexadecimal characters, and arrives as an included resource in a Slot or Schedule search. It is not found by searching this type."
                             },
                             {
                               "type": "Location",
@@ -5854,7 +5854,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -6756,7 +6756,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -7022,7 +7022,7 @@
           "Provider directory"
         ],
         "summary": "Find organizations, payers and networks",
-        "description": "Search `Organization` by name, NPI, parent (`partof`) or type. `type=ntwk` lists the insurance networks the directory holds and `type=pay` its payers; any other type, `active` and the address parameters narrow a search but cannot stand alone.\n\nThe directory records networks by the text of their type rather than a code. This service searches that text for `type=ntwk` and confirms every answer is a network; if the directory changes how it records them, the search answers 502 rather than serve something else.\n\nAn NPI search can return a parent organization beside the practice, when the parent lists the NPI among several. `_revinclude` brings the roles, affiliations, locations and endpoints that point at each match, up to 100 per page.",
+        "description": "Search `Organization` by name, NPI, parent (`partof`) or type. `type=ntwk` lists the insurance networks the directory holds and `type=pay` its payers; any other type, `active` and the address parameters narrow a search but cannot stand alone.\n\nThe directory records networks by the text of their type rather than a code. This service searches that text for `type=ntwk` and confirms every answer is a network; if the directory changes how it records them, the search answers 502 rather than serve something else.\n\nAn NPI search can return a parent organization beside the practice, when the parent lists the NPI among several. `_revinclude` brings the roles, affiliations, locations and endpoints that point at each match, up to 100 per page.\n\nA Medicare Part D plan's pharmacy networks are read by id, and no `Organization` search lists them: `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. A read answers an `Organization` typed `ntwk`, named for the plan and the kind, with its contract's name in `partOf` as CMS's file writes it, the contract year as HL7's organization-period extension, the CMS file in `meta.source` and the last day it covers in the `lastSourceSync` extension on `meta`. A plan CMS's file for the month does not hold, and a kind the plan lists no pharmacy of, each answer 404 and say which. The directory's own searches refuse a Part D network's id.",
         "operationId": "searchOrganization",
         "parameters": [
           {
@@ -7394,7 +7394,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -7445,7 +7445,7 @@
           "Provider directory"
         ],
         "summary": "Read an Organization",
-        "description": "Read one organization, payer or network by id, as returned by a search on this service. A pharmacy's organization (`Organization-pharmacy-{NPI}`, from a pharmacy search on `HealthcareService`) is read back from the same records as a pharmacy search, a deactivated pharmacy marked `active: false`; `Organization-{NPI}` is the directory's own record.",
+        "description": "Read one organization, payer or network by id, as returned by a search on this service. A pharmacy's organization (`Organization-pharmacy-{NPI}`, from a pharmacy search on `HealthcareService`) is read back from the same records as a pharmacy search, a deactivated pharmacy marked `active: false`; `Organization-{NPI}` is the directory's own record. A Medicare Part D plan's pharmacy networks are read by id, and no `Organization` search lists them: `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. A read answers an `Organization` typed `ntwk`, named for the plan and the kind, with its contract's name in `partOf` as CMS's file writes it, the contract year as HL7's organization-period extension, the CMS file in `meta.source` and the last day it covers in the `lastSourceSync` extension on `meta`. A plan CMS's file for the month does not hold, and a kind the plan lists no pharmacy of, each answer 404 and say which. The directory's own searches refuse a Part D network's id.",
         "operationId": "readOrganization",
         "parameters": [
           {
@@ -7456,7 +7456,7 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9\\-.]{1,64}$"
             },
-            "description": "The resource id, as returned by a search on this service. Ids are opaque: they are not constructed from an NPI or any other identifier.",
+            "description": "The resource id, as returned by a search on this service. Ids are opaque: they are not constructed from an NPI or any other identifier. The one exception is a Medicare Part D plan's network, whose id is made from the plan's id: `Organization-part-d-{plan}-{kind}`.",
             "example": "Organization-ea579d05-454e-4359-8751-900c940a599a"
           },
           {
@@ -7465,7 +7465,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The Organization, as the directory publishes it.",
+            "description": "The Organization, as the directory publishes it, or a Medicare Part D plan's network as built from CMS's Part D files.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -7589,7 +7589,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -7928,7 +7928,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -8114,7 +8114,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -8165,7 +8165,7 @@
           "Provider directory"
         ],
         "summary": "Find healthcare services and pharmacies",
-        "description": "Search `HealthcareService` two ways.\n\n**The directory's services**, by location, or by network beside a location. The directory's service records name a network and, for a few, a location; none names an organization, so `organization` is refused on this search rather than answered with nothing.\n\n**Pharmacies**, modelled as NDH 2.0.0 models them: each match is a pharmacy service, with category `pharm` and its NUCC pharmacy codes as `specialty`, provided by an organization at a store. Start the search with `service-category=pharm` (every kind) or `specialty` (one kind or several, separated by commas). A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state. Add `_include=HealthcareService:organization` and `_include=HealthcareService:location` to get each pharmacy's organization (its NPI) and store (its address) in the same bundle.\n\nResults come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on every page, and the searchset carries `total`. A continuation goes on in that order from the last pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES, CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly, until CMS's National Provider Directory serves them. Each resource's `meta.source` names the CMS file its record came from, which may no longer open once CMS removes it, and its `lastSourceSync` extension on `meta` the last day of NPPES data the answer holds. Each pharmacy is found and served at its primary practice address. A pharmacy's three ids, its service's, its organization's (`Organization-pharmacy-{NPI}`) and its store's, are read back from the same records, so a search and a read return the same record; they would change if the search moved to the directory. `Organization-{NPI}` is the directory's own record of an organization. A pharmacy NPPES lists as deactivated is served marked `active: false`, with its deactivation date, if it was deactivated since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A pharmacy's ids are read by id; the directory's own searches refuse them. One store can bill under more than one NPI, and each is served as its own pharmacy.",
+        "description": "Search `HealthcareService` two ways.\n\n**The directory's services**, by location, or by network beside a location. The directory's service records name a network and, for a few, a location; none names an organization, so `organization` is refused on this search rather than answered with nothing.\n\n**Pharmacies**, modelled as NDH 2.0.0 models them: each match is a pharmacy service, with category `pharm` and its NUCC pharmacy codes as `specialty`, provided by an organization at a store. Start the search with `service-category=pharm` (every kind) or `specialty` (one kind or several, separated by commas). A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name. Add `_include=HealthcareService:organization` and `_include=HealthcareService:location` to get each pharmacy's organization (its NPI) and store (its address) in the same bundle.\n\nResults come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on every page, and the searchset carries `total`. A continuation goes on in that order from the last pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES, CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly, until CMS's National Provider Directory serves them. Each resource's `meta.source` names the CMS file its record came from, which may no longer open once CMS removes it, and its `lastSourceSync` extension on `meta` the last day of NPPES data the answer holds. Each pharmacy is found and served at its primary practice address. A pharmacy's three ids, its service's, its organization's (`Organization-pharmacy-{NPI}`) and its store's, are read back from the same records, so a search and a read return the same record; they would change if the search moved to the directory. `Organization-{NPI}` is the directory's own record of an organization. A pharmacy NPPES lists as deactivated is served marked `active: false`, with its deactivation date, if it was deactivated since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A pharmacy's ids are read by id; the directory's own searches refuse them. One store can bill under more than one NPI, and each is served as its own pharmacy.\n\n**A Medicare Part D plan's pharmacies**: add `network` to a pharmacy search. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. Every pharmacy's service carries haau3's Part D Listing extension (`https://fhir.haau3.com/platform/StructureDefinition/part-d-listing`): `listed`, whether any Medicare Part D plan's pharmacy list names it; `asOf`, the month CMS's Part D file covers; and `contractYear`, the year that file's plans are for, which from October is the coming year. In a search narrowed by `network`, each pharmacy also names every one of that plan's networks that lists it, in NDH's Network Reference extension, so a search of a plan's retail network shows which pharmacies it prefers. CMS publishes the files monthly, and a plan can change its list from one month to the next. A list names retail and mail order pharmacies only, and can name an organization NPPES does not class as a pharmacy, which no pharmacy search returns: `InsurancePlan/{id}/$in-network` answers for one by its NPI. If the Part D files cannot be read, a search with no `network` still answers, without the extension, and its bundle says so in an `OperationOutcome` entry.",
         "operationId": "searchHealthcareService",
         "parameters": [
           {
@@ -8188,7 +8188,7 @@
               "minLength": 1,
               "maxLength": 256
             },
-            "description": "The services the directory lists in one insurance network. Cannot be used on its own: send it beside `location`. A search that breaks this rule is refused before the directory is asked. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service returned. An address on another server is refused."
+            "description": "The services in one insurance network, one network a search. On the directory's own search, the services the directory lists in the network; there it cannot be used on its own, so send it beside `location`. On a pharmacy search, the pharmacies one of a Medicare Part D plan's networks lists. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy search's only criterion; a retail network narrows a search by place or name. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service returned. An address on another server is refused."
           },
           {
             "name": "service-category",
@@ -8199,7 +8199,7 @@
               "minLength": 1,
               "maxLength": 256
             },
-            "description": "`pharm`, bare or as `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy, of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state.",
+            "description": "`pharm`, bare or as `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy, of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name.",
             "example": "pharm"
           },
           {
@@ -8211,7 +8211,7 @@
               "minLength": 1,
               "maxLength": 256
             },
-            "description": "A NUCC pharmacy code, bare or as `http://nucc.org/provider-taxonomy|{code}`, or several separated by commas to find pharmacies of any of those kinds: for example `3336C0003X` (community or retail) or `3336M0002X` (mail order). Starts a pharmacy search. A pharmacy may carry only the general code 333600000X or only a specific one, so send `333600000X,3336C0003X` to find either, or `service-category=pharm` for every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X, 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X, 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`. `location.address-city` narrows a search by state."
+            "description": "A NUCC pharmacy code, bare or as `http://nucc.org/provider-taxonomy|{code}`, or several separated by commas to find pharmacies of any of those kinds: for example `3336C0003X` (community or retail) or `3336M0002X` (mail order). Starts a pharmacy search. A pharmacy may carry only the general code 333600000X or only a specific one, so send `333600000X,3336C0003X` to find either, or `service-category=pharm` for every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X, 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X, 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state, and a retail `network` narrows a search by place or name."
           },
           {
             "name": "location.address-state",
@@ -8403,6 +8403,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1376440388",
@@ -8462,6 +8481,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": true
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1164506655",
@@ -8521,6 +8559,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": true
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1780099325",
@@ -8589,6 +8646,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1992085880",
@@ -8648,6 +8724,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1700860020",
@@ -8707,6 +8802,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1821480708",
@@ -8766,6 +8880,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1437059235",
@@ -8825,6 +8958,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1275433062",
@@ -8884,6 +9036,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": true
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1962417212",
@@ -8952,6 +9123,25 @@
                                 }
                               ]
                             },
+                            "extension": [
+                              {
+                                "url": "https://fhir.haau3.com/platform/StructureDefinition/part-d-listing",
+                                "extension": [
+                                  {
+                                    "url": "listed",
+                                    "valueBoolean": false
+                                  },
+                                  {
+                                    "url": "asOf",
+                                    "valueDate": "2026-11"
+                                  },
+                                  {
+                                    "url": "contractYear",
+                                    "valueDate": "2027"
+                                  }
+                                ]
+                              }
+                            ],
                             "active": true,
                             "providedBy": {
                               "reference": "Organization/Organization-pharmacy-1457367948",
@@ -10803,7 +10993,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -11405,7 +11595,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -11932,7 +12122,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -12141,7 +12331,7 @@
             }
           },
           "503": {
-            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
+            "description": "The directory is rate limiting requests, or for a pharmacy the pharmacy records did not answer or are not served on this deployment, or for a search narrowed by a Medicare Part D network or a network's read the Part D files did not answer or are not served on this deployment. Send the request again after `Retry-After` when it is given. It is also the answer when the API key could not be checked just now, with `Retry-After`.",
             "content": {
               "application/fhir+json": {
                 "schema": {
@@ -21555,7 +21745,7 @@
                                 "display": "Not open to customers"
                               }
                             ],
-                            "text": "Pharmacy Benefits is not yet open to customers."
+                            "text": "The real-time pharmacy benefit check is not yet open to customers."
                           }
                         }
                       ]
