@@ -657,14 +657,19 @@ func TestTheSearchHelpersSendEveryIncludeTheirSearchServesAsTheSpecListsThem(t *
 // The helpers' parameters are the search's own less the two includes, so a value that holds an
 // include does not compile.
 func TestTheSearchHelpersParametersAreTheSearchsLessItsIncludes(t *testing.T) {
-	for helper, search := range map[reflect.Type]reflect.Type{
-		reflect.TypeFor[SearchSlotWithIncludesParams]():              reflect.TypeFor[SearchSlotParams](),
-		reflect.TypeFor[SearchScheduleWithIncludesParams]():          reflect.TypeFor[SearchScheduleParams](),
-		reflect.TypeFor[SearchHealthcareServiceWithIncludesParams](): reflect.TypeFor[SearchHealthcareServiceParams](),
+	// The HealthcareService search does not combine _summary with an include, so its helper takes no Summary.
+	for helper, c := range map[reflect.Type]struct {
+		search    reflect.Type
+		leavesOut []string
+	}{
+		reflect.TypeFor[SearchSlotWithIncludesParams]():              {reflect.TypeFor[SearchSlotParams](), nil},
+		reflect.TypeFor[SearchScheduleWithIncludesParams]():          {reflect.TypeFor[SearchScheduleParams](), nil},
+		reflect.TypeFor[SearchHealthcareServiceWithIncludesParams](): {reflect.TypeFor[SearchHealthcareServiceParams](), []string{"Summary"}},
 	} {
+		search := c.search
 		var want []reflect.StructField
 		for i := range search.NumField() {
-			if f := search.Field(i); f.Name != "Include" && f.Name != "IncludeIterate" {
+			if f := search.Field(i); f.Name != "Include" && f.Name != "IncludeIterate" && !slices.Contains(c.leavesOut, f.Name) {
 				want = append(want, f)
 			}
 		}
@@ -678,6 +683,11 @@ func TestTheSearchHelpersParametersAreTheSearchsLessItsIncludes(t *testing.T) {
 		}
 		if _, ok := helper.FieldByName("Include"); ok {
 			t.Errorf("%s takes an include", helper)
+		}
+		for _, name := range c.leavesOut {
+			if _, ok := helper.FieldByName(name); ok {
+				t.Errorf("%s takes %s", helper, name)
+			}
 		}
 		if search.ConvertibleTo(helper) {
 			t.Errorf("a %s converts to %s", search, helper)

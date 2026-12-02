@@ -8,6 +8,7 @@ package haau3
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/url"
 	"reflect"
 	"regexp"
@@ -197,6 +198,12 @@ func TestThePharmacyAddressIsTheFirstLocationWithOneOrElseTheOrganizationsFirst(
 	if got := rowOf(t, pharmacyService("1000000001"), pharmacyOrganization("1000000001"), emptyStore).Address; got != nil {
 		t.Errorf("address %v", got)
 	}
+	// Both have one: the store's.
+	withAddress := pharmacyOrganization("1000000001")
+	withAddress.Address = []fhir.Address{orgAddress}
+	if got := rowOf(t, pharmacyService("1000000001"), withAddress, pharmacyStore("1000000001")).Address; got == nil || !slices.Equal(got.Line, []string{"001 Main St"}) {
+		t.Errorf("address %v, want the store's", got)
+	}
 }
 
 func TestThePharmacyPhoneIsTheFirstOfTheServiceThenItsLocationsThenItsOrganization(t *testing.T) {
@@ -282,6 +289,30 @@ func TestPartDIsNilNotKnownWithoutAWholeListingAndTheFirstWholeOneIsRead(t *test
 	if got := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")).PartD; got == nil || got.Listed {
 		t.Errorf("part D %+v", got)
 	}
+	// Two whole listings: the first.
+	service.Extension = []fhir.Extension{listedExtension(true, "2026-11", "2027"), listedExtension(false, "2026-12", "2027")}
+	if got := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")).PartD; got == nil || !got.Listed || got.AsOf != "2026-11" {
+		t.Errorf("part D %+v, want the first", got)
+	}
+	// A part repeated: the first of its url, so a first part that is not usable leaves the listing unknown.
+	repeated := fhir.Extension{URL: new(listingURL), Extension: []fhir.Extension{
+		{URL: new("listed"), ValueString: new("true")}, {URL: new("listed"), ValueBoolean: new(true)},
+		{URL: new("asOf"), ValueDate: new(" ")}, {URL: new("asOf"), ValueDate: new("2026-11")},
+		{URL: new("contractYear"), ValueDate: new("2027")},
+	}}
+	service.Extension = []fhir.Extension{repeated}
+	if got := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")).PartD; got != nil {
+		t.Errorf("part D %+v from repeated parts", got)
+	}
+	// Only listed repeated, its first not a boolean: unknown, though a later one is.
+	listedTwice := fhir.Extension{URL: new(listingURL), Extension: []fhir.Extension{
+		{URL: new("listed"), ValueString: new("true")}, {URL: new("listed"), ValueBoolean: new(true)},
+		{URL: new("asOf"), ValueDate: new("2026-11")}, {URL: new("contractYear"), ValueDate: new("2027")},
+	}}
+	service.Extension = []fhir.Extension{listedTwice}
+	if got := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")).PartD; got != nil {
+		t.Errorf("part D %+v from a listed part repeated", got)
+	}
 }
 
 // The networks that list it.
@@ -296,6 +327,9 @@ func TestEachPartDNetworkIsNamedWithItsPlanAndKindReadFromItsIDAndEachComesOnce(
 		networkExtension("Organization/Organization-ea579d05-454e-4359-8751-900c940a599a", "A directory network"),
 		networkExtension("Organization/Organization-part-d-S5743-001-000-specialty", ""),
 		networkExtension("Organization/Organization-part-d-S5743-1-0-retail", ""),
+		networkExtension("Organization/Organization-part-d-S5743-001-000-retailx", ""),
+		networkExtension("Organization/Organization-ea579d05-454e-4359-8751-900c940a599a", "Another name for it"),
+		networkExtension("https://ehr.example/api/FHIR/R4/Organization/Organization-part-d-S5743-001-000-retail", ""),
 		// Left out: no Organization by id.
 		networkExtension("Location/Location-1000000001", ""),
 		networkExtension("#contained", ""),
@@ -308,6 +342,8 @@ func TestEachPartDNetworkIsNamedWithItsPlanAndKindReadFromItsIDAndEachComesOnce(
 		{ID: "Organization-ea579d05-454e-4359-8751-900c940a599a", Name: "A directory network"},
 		{ID: "Organization-part-d-S5743-001-000-specialty"},
 		{ID: "Organization-part-d-S5743-1-0-retail"},
+		{ID: "Organization-part-d-S5743-001-000-retailx"},
+		{ID: "Organization-part-d-S5743-001-000-retail", Plan: "S5743-001-000", Kind: PartDRetail},
 	}
 	if got := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")).Networks; !reflect.DeepEqual(got, want) {
 		t.Errorf("networks\n%+v\nwant\n%+v", got, want)
@@ -390,6 +426,45 @@ func TestWhetherAMissingRecordWasAskedForIsReadFromThePagesSelfLink(t *testing.T
 	if len(directory[0].Locations) != 0 {
 		t.Errorf("locations %v", directory[0].Locations)
 	}
+	// Both includes asked for in one value, separated by a comma.
+	commaJoined := mustPharmacyViews(t, withSelf(missingStore(), search+"&_include=HealthcareService%3Aorganization%2CHealthcareService%3Alocation"))
+	if len(commaJoined[0].Locations) != 0 {
+		t.Errorf("locations %v", commaJoined[0].Locations)
+	}
+	// A self link with no URL says nothing: today's rule.
+	noURL := missingStore()
+	noURL.Link = []fhir.BundleLink{{Relation: new("self")}}
+	_, err0 := PharmacyViews(noURL)
+	wantNotSent(t, err0, `names a Location the page does not hold`)
+	// A self link with a port out of range is no URL: today's rule.
+	_, err := PharmacyViews(withSelf(missingStore(), "http://x:99999/HealthcareService?location=Location/x"))
+	wantNotSent(t, err, `names a Location the page does not hold`)
+}
+
+func TestABlankReferenceNamesNothingSoAPharmacyWhoseReferenceIsBlankIsNoError(t *testing.T) {
+	for _, providedBy := range []*fhir.Reference{nil, {Identifier: &fhir.Identifier{System: new(npiSystem), Value: new("1000000001")}}} {
+		service := pharmacyService("1000000001")
+		service.ProvidedBy = providedBy
+		row := mustPharmacyViews(t, searchPage([]fhir.Resource{service}, pharmacyStore("1000000001")))[0]
+		if row.Organization != nil || row.Address == nil {
+			t.Errorf("organization %v, address %v", row.Organization, row.Address)
+		}
+	}
+	for _, blank := range []string{"", "   "} {
+		service := pharmacyService("1000000001")
+		service.ProvidedBy = ref(blank)
+		row := mustPharmacyViews(t, searchPage([]fhir.Resource{service}, pharmacyStore("1000000001")))[0]
+		if row.Organization != nil {
+			t.Errorf("organization %v for %q", row.Organization, blank)
+		}
+	}
+}
+
+func TestTheIncludesAreBlamedNotTheAddressesWhenThePageHoldsAnotherTypeWithTheID(t *testing.T) {
+	lookalike := pharmacyStore("1000000001")
+	lookalike.ID = new("Organization-1000000001")
+	_, err := PharmacyViews(searchPage([]fhir.Resource{pharmacyService("1000000001")}, lookalike))
+	wantNotSent(t, err, `names an Organization the page does not hold`)
 }
 
 func TestARecordHeldWhereFHIRsRulesDoNotFindItIsSaidSoRatherThanBlamedOnTheIncludes(t *testing.T) {
@@ -401,6 +476,22 @@ func TestARecordHeldWhereFHIRsRulesDoNotFindItIsSaidSoRatherThanBlamedOnTheInclu
 	unaddressed := onePharmacy(pharmacyService("1000000001"), pharmacyOrganization("1000000001"), pharmacyStore("1000000001"))
 	unaddressed.Entry[0].FullURL = nil
 	_, err = PharmacyViews(unaddressed)
+	wantNotSent(t, err, `names an Organization the page holds, but not where`)
+
+	// A version the page does not hold.
+	versionedService := pharmacyService("1000000001")
+	versionedService.ProvidedBy = ref("Organization/Organization-1000000001/_history/2")
+	versionedOrg := pharmacyOrganization("1000000001")
+	versionedOrg.Meta = &fhir.Meta{VersionID: new("1")}
+	_, err = PharmacyViews(onePharmacy(versionedService, versionedOrg, pharmacyStore("1000000001")))
+	wantNotSent(t, err, `the page holds, but not where .* and the version a reference names`)
+
+	// An absolute reference on another server whose path holds a capitalised segment before the type.
+	deepBase := pharmacyService("1000000001")
+	deepBase.ProvidedBy = ref("https://ehr.example/api/FHIR/R4/Organization/Organization-1000000001")
+	deepBasePage := withSelf(onePharmacy(deepBase, pharmacyOrganization("1000000001"), pharmacyStore("1000000001")),
+		apiFHIRBase+"/HealthcareService?service-category=pharm&_include=HealthcareService:organization&_include=HealthcareService:location")
+	_, err = PharmacyViews(deepBasePage)
 	wantNotSent(t, err, `names an Organization the page holds, but not where`)
 }
 
@@ -421,9 +512,19 @@ func TestAReferenceToAnotherTypeIsLeftOutAndOneWhoseTypeItsAddressDoesNotSayCoun
 	if rows[0].Organization != nil || rows[0].NPI != "" || rows[1].NPI != "1000000003" {
 		t.Errorf("rows %+v", rows)
 	}
+	absoluteWrongType := pharmacyService("1000000001")
+	absoluteWrongType.ProvidedBy = ref("https://ehr.example/api/FHIR/R4/Location/L9")
+	if row := mustPharmacyViews(t, searchPage([]fhir.Resource{absoluteWrongType}, pharmacyStore("1000000001")))[0]; row.Organization != nil {
+		t.Errorf("organization %v", row.Organization)
+	}
+	// A type name with something before it is no type: taken as the one it should be.
+	glued := pharmacyService("1000000001")
+	glued.ProvidedBy = ref("https://example.org/fhir/xLocation/abc")
+	_, err := PharmacyViews(searchPage([]fhir.Resource{glued}, pharmacyStore("1000000001")))
+	wantNotSent(t, err, `names an Organization the page does not hold`)
 	byUUID := pharmacyService("1000000001")
 	byUUID.ProvidedBy = ref("urn:uuid:3f2504e0-4f89-11d3-9a0c-0305e82c3301")
-	_, err := PharmacyViews(searchPage([]fhir.Resource{byUUID}, pharmacyStore("1000000001")))
+	_, err = PharmacyViews(searchPage([]fhir.Resource{byUUID}, pharmacyStore("1000000001")))
 	wantNotSent(t, err, `names an Organization the page does not hold`)
 }
 
@@ -497,6 +598,7 @@ func TestTheRowsAreOnlyThePagesHealthcareServiceMatches(t *testing.T) {
 func TestAPharmacyRowMarshalsWithTheTypeScriptSDKsFieldNames(t *testing.T) {
 	service := pharmacyService("1000000001")
 	service.Extension = []fhir.Extension{listedExtension(true, "2026-11", "2027"), networkExtension("Organization/Organization-part-d-H2406-013-000-retail", "")}
+	service.Telecom = []fhir.ContactPoint{{System: new("phone"), Value: new("555-0101")}}
 	row := rowOf(t, service, pharmacyOrganization("1000000001"), pharmacyStore("1000000001"))
 	data, err := json.Marshal(row)
 	if err != nil {
@@ -506,10 +608,16 @@ func TestAPharmacyRowMarshalsWithTheTypeScriptSDKsFieldNames(t *testing.T) {
 	if err := json.Unmarshal(data, &fields); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"npi", "name", "address", "active", "specialties", "partD", "networks", "preferred", "service", "organization", "locations"} {
-		if _, ok := fields[name]; !ok {
-			t.Errorf("no %q in %s", name, data)
-		}
+	keys := slices.Sorted(maps.Keys(fields))
+	if want := []string{"active", "address", "name", "networks", "npi", "organization", "partD", "phone", "preferred", "service", "specialties", "locations"}; !slices.Equal(keys, slices.Sorted(slices.Values(want))) {
+		t.Errorf("keys %v, want %v", keys, slices.Sorted(slices.Values(want)))
+	}
+	var networks []map[string]json.RawMessage
+	if err := json.Unmarshal(fields["networks"], &networks); err != nil || len(networks) != 1 {
+		t.Fatalf("networks %s", fields["networks"])
+	}
+	if keys := slices.Sorted(maps.Keys(networks[0])); !slices.Equal(keys, []string{"id", "kind", "plan"}) {
+		t.Errorf("network keys %v", keys)
 	}
 	if string(fields["partD"]) != `{"listed":true,"asOf":"2026-11","contractYear":"2027"}` {
 		t.Errorf("partD %s", fields["partD"])
@@ -534,6 +642,11 @@ func TestOutcomesAreEachEntryWhoseSearchModeIsOutcomeInOrder(t *testing.T) {
 	got := Outcomes(page)
 	if len(got) != 2 || got[0] != warning || got[1] != information {
 		t.Errorf("outcomes %v", got)
+	}
+	var typedNil *fhir.OperationOutcome
+	page.Entry = append(page.Entry, fhir.BundleEntry{Resource: typedNil, Search: &fhir.BundleSearch{Mode: new("outcome")}})
+	if got := Outcomes(page); len(got) != 2 {
+		t.Errorf("outcomes %v with a typed nil", got)
 	}
 	if got := Outcomes(nil); got == nil || len(got) != 0 {
 		t.Errorf("outcomes of no page %#v", got)
