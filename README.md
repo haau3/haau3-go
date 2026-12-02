@@ -720,7 +720,9 @@ on a pharmacy search only, one that sends `ServiceCategory: new("pharm")` or a N
 
 The helper takes `SearchHealthcareServiceWithIncludesParams`: every parameter
 `SearchHealthcareService` takes but `Include`, so a value that holds one does not compile, and it
-sends nothing else. To send your own includes, call `SearchHealthcareService`.
+sends nothing else. To send your own includes, call `SearchHealthcareService`. Nor does it take
+`Summary`, which the API does not combine with an include: to count matches, call
+`SearchHealthcareService` with `Summary: new("count")`.
 
 ## Reading a Parameters answer
 

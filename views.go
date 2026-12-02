@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/haau3/haau3-go/fhir"
@@ -477,7 +478,8 @@ func Outcomes(page *fhir.Bundle) []*fhir.OperationOutcome {
 // PharmacyViews finds them in the page. It sends nothing else. The API offers includes on a pharmacy
 // search only, one that sends ServiceCategory pharm or a NUCC pharmacy Specialty, and refuses them on
 // the directory's own search with a 400. Its parameters are the HealthcareService search's, less
-// the includes; to send your own, call SearchHealthcareService.
+// the includes (to send your own, call SearchHealthcareService) and less Summary, which the API does
+// not combine with an include: to count matches, call SearchHealthcareService with Summary "count".
 func (c *Client) SearchHealthcareServiceWithIncludes(ctx context.Context, params SearchHealthcareServiceWithIncludesParams, opts ...Option) (*fhir.Bundle, error) {
 	return c.SearchHealthcareService(ctx, params.search(includes.HealthcareService), opts...)
 }
@@ -502,6 +504,12 @@ func searchRunOf(page *fhir.Bundle) *searchRun {
 	parsed, err := url.Parse(*page.Link[i].URL)
 	if err != nil {
 		return nil
+	}
+	// A port out of range is no URL a URL parser reads.
+	if port := parsed.Port(); port != "" {
+		if n, err := strconv.Atoi(port); err != nil || n > 65535 {
+			return nil
+		}
 	}
 	query := parsed.Query()
 	run := &searchRun{pharmacy: query.Has("service-category") || query.Has("specialty")}
@@ -564,7 +572,7 @@ func reachFor(page *fhir.Bundle, run *searchRun, reference *fhir.Reference, serv
 		if holdsAnywhere(page, reference, resourceType) {
 			return nil, notSent("A pharmacy in this page names " + named + " the page holds, but not where FHIR's rules for a " +
 				"Bundle find it from the reference: each entry needs its full URL, on the same base as the entry that names " +
-				"it, as the API serves them. Resolve follows the same rules.")
+				"it, and the version a reference names, as the API serves them. Resolve follows the same rules.")
 		}
 		if run == nil || !slices.Contains(run.includes, include) {
 			return nil, notSent("A pharmacy in this page names " + named + " the page does not hold. A pharmacy search with " +
@@ -678,23 +686,24 @@ func partDListingOf(service *fhir.HealthcareService) *PartDListing {
 		if deref(extension.URL) != partDListingURL {
 			continue
 		}
+		// Each part is the first sub-extension of its url; a later one of the same url is not read.
+		first := func(url string) *fhir.Extension {
+			i := slices.IndexFunc(extension.Extension, func(part fhir.Extension) bool { return deref(part.URL) == url })
+			if i < 0 {
+				return nil
+			}
+			return &extension.Extension[i]
+		}
 		var listed *bool
 		var asOf, contractYear string
-		for _, part := range extension.Extension {
-			switch deref(part.URL) {
-			case "listed":
-				if listed == nil {
-					listed = part.ValueBoolean
-				}
-			case "asOf":
-				if asOf == "" {
-					asOf = text(part.ValueDate)
-				}
-			case "contractYear":
-				if contractYear == "" {
-					contractYear = text(part.ValueDate)
-				}
-			}
+		if part := first("listed"); part != nil {
+			listed = part.ValueBoolean
+		}
+		if part := first("asOf"); part != nil {
+			asOf = text(part.ValueDate)
+		}
+		if part := first("contractYear"); part != nil {
+			contractYear = text(part.ValueDate)
 		}
 		if listed != nil && asOf != "" && contractYear != "" {
 			return &PartDListing{Listed: *listed, AsOf: asOf, ContractYear: contractYear}

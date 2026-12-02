@@ -9,6 +9,9 @@ type Includes struct {
 	Include []string
 	// Iterate is sent as _include:iterate.
 	Iterate []string
+	// LeavesOut is the search's parameters, by name in the API, that the helper takes no field for
+	// beside its includes, because the API does not combine them with an include.
+	LeavesOut []string
 }
 
 // All is every include a helper sends, Include then Iterate.
@@ -32,9 +35,11 @@ var Schedule = Includes{
 }
 
 // HealthcareService is what SearchHealthcareServiceWithIncludes sends: each pharmacy's Organization
-// and its store's Location. The search takes no _include:iterate.
+// and its store's Location. The search takes no _include:iterate, and does not combine _summary with
+// an include, so the helper takes no Summary.
 var HealthcareService = Includes{
-	Include: []string{"HealthcareService:organization", "HealthcareService:location"},
+	Include:   []string{"HealthcareService:organization", "HealthcareService:location"},
+	LeavesOut: []string{"_summary"},
 }
 
 // ByOperation is each helper's includes by the operationId of the search it makes. The generator

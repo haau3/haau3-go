@@ -368,16 +368,24 @@ func (p SearchHealthcareServiceParams) query() (query, error) {
 
 // SearchHealthcareServiceWithIncludesParams holds SearchHealthcareServiceWithIncludes's query
 // parameters: SearchHealthcareService's, less `_include`, which SearchHealthcareServiceWithIncludes
-// sends itself, so a value that holds an include does not compile. A nil field is not sent.
+// sends itself, so a value that holds an include does not compile. It takes no `_summary`, which
+// the API does not combine with an include: call SearchHealthcareService for it. A nil field is not
+// sent.
 type SearchHealthcareServiceWithIncludesParams struct {
 	// Location is `location`. The services offered at one location. Give a Location id,
 	// `Location/{id}`, or the `fullUrl` this service returned. An address on another server is
 	// refused.
 	Location *string
 
-	// Network is `network`. The services the directory lists in one insurance network. Cannot be used
-	// on its own: send it beside `location`. A search that breaks this rule is refused before the
-	// directory is asked. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service
+	// Network is `network`. The services in one insurance network, one network a search. On the
+	// directory's own search, the services the directory lists in the network; there it cannot be used
+	// on its own, so send it beside `location`. On a pharmacy search, the pharmacies one of a Medicare
+	// Part D plan's networks lists. A Part D plan names up to four networks, one for each kind of
+	// pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`,
+	// `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's
+	// id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail
+	// order network may be a pharmacy search's only criterion; a retail network narrows a search by
+	// place or name. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service
 	// returned. An address on another server is refused.
 	Network *string
 
@@ -385,8 +393,9 @@ type SearchHealthcareServiceWithIncludesParams struct {
 	// `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy,
 	// of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of:
 	// `location.address-postalcode` (a ZIP code or its first two or more digits),
-	// `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`.
-	// `location.address-city` narrows a search by state.
+	// `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or
+	// a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by
+	// state, and a retail `network` narrows a search by place or name.
 	ServiceCategory *string
 
 	// Specialty is `specialty`. A NUCC pharmacy code, bare or as
@@ -397,8 +406,10 @@ type SearchHealthcareServiceWithIncludesParams struct {
 	// every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X,
 	// 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X,
 	// 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP
-	// code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's
-	// `organization` or `organization.identifier`. `location.address-city` narrows a search by state.
+	// code or its first two or more digits), `location.address-state`, `name`, one pharmacy's
+	// `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`.
+	// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
+	// place or name.
 	Specialty *string
 
 	// LocationAddressState is `location.address-state`. A pharmacy search's state: the two-letter code
@@ -441,10 +452,6 @@ type SearchHealthcareServiceWithIncludesParams struct {
 	// also bring the records an `_include` or `_revinclude` names.
 	ID *string
 
-	// Summary is `_summary`. `count` only: answers how many records match, as `total`, with no
-	// entries. Cannot be combined with `_include`, `_revinclude`, `_count` or `page`. One of: count.
-	Summary *string
-
 	// Count is `_count`. Results are paged. `_count` sets the page size (1 to 100); a larger value is
 	// refused rather than quietly reduced. Follow `link` with relation `next` to continue. The cursor
 	// it carries is opaque and must not be constructed or modified.
@@ -471,7 +478,6 @@ func (p SearchHealthcareServiceWithIncludesParams) search(with includes.Includes
 		Active:                    p.Active,
 		Include:                   slices.Clone(with.Include),
 		ID:                        p.ID,
-		Summary:                   p.Summary,
 		Count:                     p.Count,
 		Page:                      p.Page,
 	}
