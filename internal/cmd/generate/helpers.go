@@ -39,7 +39,12 @@ func checkHelpers(s *spec) error {
 		if i < 0 {
 			return fmt.Errorf("%s has a helper that sends its includes, and the spec no longer has it", id)
 		}
-		for _, wire := range []string{includeWire, includeIterateWire} {
+		sent := includes.ByOperation[id]
+		for wire, values := range map[string][]string{includeWire: sent.Include, includeIterateWire: sent.Iterate} {
+			// A helper that sends no _include:iterate makes a search that need not take one.
+			if len(values) == 0 {
+				continue
+			}
 			j := slices.IndexFunc(s.Operations[i].Query, func(p param) bool { return p.Wire == wire })
 			if j < 0 || s.Operations[i].Query[j].Kind != "strings" || s.Operations[i].Query[j].Required {
 				return fmt.Errorf("%s's helper sends %s, which the spec no longer takes as an optional list", id, wire)
@@ -81,9 +86,13 @@ func emitHelperParams(b *strings.Builder, o operation) {
 		}
 	}
 	helper := o.Name + "WithIncludes"
-	comment(b, "", fmt.Sprintf("%s holds %s's query parameters: %s's, less `%s` and `%s`, which %s sends itself, "+
+	less := fmt.Sprintf("`%s`", includeWire)
+	if slices.ContainsFunc(o.Query, func(p param) bool { return p.Wire == includeIterateWire }) {
+		less = fmt.Sprintf("`%s` and `%s`", includeWire, includeIterateWire)
+	}
+	comment(b, "", fmt.Sprintf("%s holds %s's query parameters: %s's, less %s, which %s sends itself, "+
 		"so a value that holds an include does not compile. A nil field is not sent.",
-		o.helperParamsType(), helper, o.Name, includeWire, includeIterateWire, helper))
+		o.helperParamsType(), helper, o.Name, less, helper))
 	fmt.Fprintf(b, "type %s struct {\n", o.helperParamsType())
 	emitFields(b, fields)
 	b.WriteString("}\n\n")

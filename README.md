@@ -467,8 +467,8 @@ for resource, err := range client.Resources(ctx, first) {
 ```
 
 It gives each entry whose search mode is `match`, or says none. A resource an `_include` or
-`_revinclude` brought, and a search's own `OperationOutcome`, are not among them; `Pages` gives
-every entry.
+`_revinclude` brought, and a search's own `OperationOutcome`, are not among them: `Outcomes` reads a
+page's `OperationOutcome`s (see "Pharmacies" below), and `Pages` gives every entry.
 
 `Matches` gives one page's matches of a type, typed, with no request, and `Resolve` finds the
 resource a reference names in that page, such as one an `_include` brought, typed as the type you
@@ -617,6 +617,110 @@ link is followed with `Pages`, and `SlotViews` reads each page.
 `SearchScheduleWithIncludes` and `ScheduleViews` do the same for the Schedule search: each matched
 Schedule with its `Locations`, `PractitionerRoles`, `Practitioners`, `HealthcareServices` and
 `Virtual`.
+
+## Pharmacies
+
+A pharmacy search answers a FHIR Bundle whose matches are `HealthcareService`s, one per pharmacy;
+each pharmacy's `Organization` (its NPI) and its store's `Location` (its address) come in the same
+Bundle when the search asks for them with `_include`. `SearchHealthcareServiceWithIncludes` sends
+both, and `PharmacyViews` hands you one row per pharmacy: the values a list of pharmacies shows, what
+Medicare Part D says of it, and the FHIR resources the API served.
+
+```go
+page, err := client.SearchHealthcareServiceWithIncludes(ctx, haau3.SearchHealthcareServiceWithIncludesParams{
+	ServiceCategory:           new("pharm"),
+	LocationAddressState:      new("FL"),
+	LocationAddressPostalcode: new("33131"),
+	Active:                    new(true),
+})
+if err != nil {
+	return err
+}
+pharmacies, err := haau3.PharmacyViews(page)
+if err != nil {
+	return err
+}
+for _, pharmacy := range pharmacies {
+	listed := pharmacy.PartD != nil && pharmacy.PartD.Listed
+	fmt.Println(pharmacy.Name, pharmacy.NPI, pharmacy.Phone, listed)
+}
+```
+
+| Field | What it holds |
+|---|---|
+| `NPI` | The NPI: the `Organization`'s identifier in `http://hl7.org/fhir/sid/us-npi`, or `""`. |
+| `Name` | The service's name, or else the Organization's, or `""`. |
+| `Address` | The store's address, a `*fhir.Address`: the first of the service's Locations with one, or else the Organization's first, or nil. |
+| `Phone` | The first phone number of the service, then of its Locations, then of its Organization, or `""`. |
+| `Active` | Whether the service is active, as it says, or nil. A pharmacy NPPES lists as deactivated is `false`; send `Active: new(true)` for active pharmacies only. |
+| `Specialties` | The service's codes in NUCC's provider taxonomy (`http://nucc.org/provider-taxonomy`), each a `fhir.Coding`: its kinds of pharmacy. |
+| `PartD` | What Medicare Part D says of it, from haau3's Part D Listing extension, as a `*PartDListing`: `Listed`, whether any Part D plan's pharmacy list names it; `AsOf`, the month CMS's Part D file covers (`2026-11`); `ContractYear`, the year that file's plans are for (`2027`). Nil means not known, never not listed. |
+| `Networks` | The networks that list it, each once, from NDH's Network Reference extension, each a `PharmacyNetwork`: its `ID`, its `Name`, and for a Part D network its `Plan` and `Kind`. |
+| `Preferred` | Whether the plan prefers it: `true` when one of its Part D networks is `PartDPreferredRetail` or `PartDPreferredMailOrder`, `false` when Part D networks are named and none is, and nil when none is named. |
+| `Service` | The matched `HealthcareService`. |
+| `Organization` | The `Organization` that provides it, or nil. |
+| `Locations` | Its `Location`s, the store, each once, in the order the service names them. |
+
+A Medicare Part D plan's pharmacies are a pharmacy search narrowed by one of the plan's networks.
+A plan names up to four, one for each kind of pharmacy CMS's Part D files flag, each with the id
+`Organization-part-d-{plan}-{kind}`: `retail`, `mail-order`, `preferred-retail` or
+`preferred-mail-order`. Each row's `Networks` then names every one of that plan's networks that
+lists the pharmacy, so `Preferred` says whether any of them is a preferred one, and each network's
+`Kind` says which:
+
+```go
+retail, err := client.SearchHealthcareServiceWithIncludes(ctx, haau3.SearchHealthcareServiceWithIncludesParams{
+	ServiceCategory:           new("pharm"),
+	Network:                   new("Organization-part-d-H2406-013-000-retail"),
+	LocationAddressPostalcode: new("33131"),
+	Active:                    new(true),
+})
+if err != nil {
+	return err
+}
+rows, err := haau3.PharmacyViews(retail)
+if err != nil {
+	return err
+}
+for _, row := range rows {
+	fmt.Println(row.Name, row.Preferred != nil && *row.Preferred)
+}
+for _, outcome := range haau3.Outcomes(retail) {
+	for _, issue := range outcome.Issue {
+		if issue.Details != nil && issue.Details.Text != nil {
+			fmt.Println(*issue.Severity, *issue.Details.Text)
+		}
+	}
+}
+```
+
+`Outcomes` reads a search page's own `OperationOutcome`s, the entries whose search mode is
+`outcome`, which `Matches` and `PharmacyViews` leave out. A pharmacy search answers one with severity
+`information` when the plan lists no pharmacy of the network's kind, beside no matches, and one with
+severity `warning` when the API could not read Medicare Part D's files: each row's `PartD` is then
+nil. Nothing is fetched and nothing is replaced in place. A row marshals to JSON with the field
+names the TypeScript SDK's row has: `npi`, `partD`, `networks` and so on.
+
+`PharmacyViews` makes a row of every `HealthcareService` the page matched, and returns an `*Error`
+of `KindNotSent` in three cases:
+
+- A pharmacy names an `Organization` or `Location` the page does not hold, on a pharmacy search that
+  did not ask for its include, so the message says to search with
+  `SearchHealthcareServiceWithIncludes`. The page's `self` link says what the search asked for, and
+  a page without one is read as a search that asked for nothing.
+- The page holds it, but not where FHIR's rules for a Bundle find it from the reference: each entry
+  needs its full URL, on the same base as the entry that names it, as the API serves them.
+- As `Resolve` does, two entries could each be the one a reference names.
+
+Anything else is left out: a resource of another type than the reference's element allows, a
+resource a search asked for and the page still lacks, and whatever a service that is not a pharmacy,
+or a page from the directory's own search, names and the page does not hold. The API offers includes
+on a pharmacy search only, one that sends `ServiceCategory: new("pharm")` or a NUCC pharmacy
+`Specialty`, and answers `400` when the directory's own search asks for one.
+
+The helper takes `SearchHealthcareServiceWithIncludesParams`: every parameter
+`SearchHealthcareService` takes but `Include`, so a value that holds one does not compile, and it
+sends nothing else. To send your own includes, call `SearchHealthcareService`.
 
 ## Reading a Parameters answer
 

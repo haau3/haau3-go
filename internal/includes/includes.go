@@ -31,9 +31,16 @@ var Schedule = Includes{
 	Iterate: []string{"PractitionerRole:practitioner", "HealthcareService:location"},
 }
 
+// HealthcareService is what SearchHealthcareServiceWithIncludes sends: each pharmacy's Organization
+// and its store's Location. The search takes no _include:iterate.
+var HealthcareService = Includes{
+	Include: []string{"HealthcareService:organization", "HealthcareService:location"},
+}
+
 // ByOperation is each helper's includes by the operationId of the search it makes. The generator
 // writes a parameters struct without the includes for each of these searches.
 var ByOperation = map[string]Includes{
-	"searchSlot":     Slot,
-	"searchSchedule": Schedule,
+	"searchSlot":              Slot,
+	"searchSchedule":          Schedule,
+	"searchHealthcareService": HealthcareService,
 }
