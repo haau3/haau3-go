@@ -632,7 +632,7 @@ func served(t *testing.T, operationID string) map[string][]string {
 func TestTheSearchHelpersSendEveryIncludeTheirSearchServesAsTheSpecListsThem(t *testing.T) {
 	// Each parameter on its own: _include is the _include enum, and _include:iterate the rest of the
 	// iterate enum, which also lists the first include.
-	for id, sent := range map[string]includes.Includes{"searchSlot": includes.Slot, "searchSchedule": includes.Schedule} {
+	for id, sent := range includes.ByOperation {
 		enums := served(t, id)
 		if got := slices.Sorted(slices.Values(sent.Include)); !slices.Equal(got, enums["_include"]) {
 			t.Errorf("%s: the helper's _include is %v, the search serves %v", id, got, enums["_include"])
@@ -645,7 +645,11 @@ func TestTheSearchHelpersSendEveryIncludeTheirSearchServesAsTheSpecListsThem(t *
 	if got := served(t, "searchSlot")["_include:iterate"]; len(got) != 4 {
 		t.Errorf("the Slot search serves %v", got)
 	}
-	if !reflect.DeepEqual(includes.ByOperation, map[string]includes.Includes{"searchSlot": includes.Slot, "searchSchedule": includes.Schedule}) {
+	if got := served(t, "searchHealthcareService"); len(got["_include"]) != 2 || len(got["_include:iterate"]) != 0 {
+		t.Errorf("the HealthcareService search serves %v", got)
+	}
+	want := map[string]includes.Includes{"searchSlot": includes.Slot, "searchSchedule": includes.Schedule, "searchHealthcareService": includes.HealthcareService}
+	if !reflect.DeepEqual(includes.ByOperation, want) {
 		t.Errorf("ByOperation %v", includes.ByOperation)
 	}
 }
@@ -654,8 +658,9 @@ func TestTheSearchHelpersSendEveryIncludeTheirSearchServesAsTheSpecListsThem(t *
 // include does not compile.
 func TestTheSearchHelpersParametersAreTheSearchsLessItsIncludes(t *testing.T) {
 	for helper, search := range map[reflect.Type]reflect.Type{
-		reflect.TypeFor[SearchSlotWithIncludesParams]():     reflect.TypeFor[SearchSlotParams](),
-		reflect.TypeFor[SearchScheduleWithIncludesParams](): reflect.TypeFor[SearchScheduleParams](),
+		reflect.TypeFor[SearchSlotWithIncludesParams]():              reflect.TypeFor[SearchSlotParams](),
+		reflect.TypeFor[SearchScheduleWithIncludesParams]():          reflect.TypeFor[SearchScheduleParams](),
+		reflect.TypeFor[SearchHealthcareServiceWithIncludesParams](): reflect.TypeFor[SearchHealthcareServiceParams](),
 	} {
 		var want []reflect.StructField
 		for i := range search.NumField() {
