@@ -12,7 +12,7 @@ import (
 )
 
 // SpecVersion is the version of the API's spec this release was generated from.
-const SpecVersion = "1.0.0-preview.44"
+const SpecVersion = "1.0.0-preview.45"
 
 // Each operation of the spec: its method, its path and what its answer may be.
 var (
@@ -249,9 +249,15 @@ type SearchHealthcareServiceParams struct {
 	// refused.
 	Location *string
 
-	// Network is `network`. The services the directory lists in one insurance network. Cannot be used
-	// on its own: send it beside `location`. A search that breaks this rule is refused before the
-	// directory is asked. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service
+	// Network is `network`. The services in one insurance network, one network a search. On the
+	// directory's own search, the services the directory lists in the network; there it cannot be used
+	// on its own, so send it beside `location`. On a pharmacy search, the pharmacies one of a Medicare
+	// Part D plan's networks lists. A Part D plan names up to four networks, one for each kind of
+	// pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`,
+	// `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's
+	// id as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail
+	// order network may be a pharmacy search's only criterion; a retail network narrows a search by
+	// place or name. Give a Organization id, `Organization/{id}`, or the `fullUrl` this service
 	// returned. An address on another server is refused.
 	Network *string
 
@@ -259,8 +265,9 @@ type SearchHealthcareServiceParams struct {
 	// `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy,
 	// of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of:
 	// `location.address-postalcode` (a ZIP code or its first two or more digits),
-	// `location.address-state`, `name`, or one pharmacy's `organization` or `organization.identifier`.
-	// `location.address-city` narrows a search by state.
+	// `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or
+	// a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by
+	// state, and a retail `network` narrows a search by place or name.
 	ServiceCategory *string
 
 	// Specialty is `specialty`. A NUCC pharmacy code, bare or as
@@ -271,8 +278,10 @@ type SearchHealthcareServiceParams struct {
 	// every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X,
 	// 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X,
 	// 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP
-	// code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's
-	// `organization` or `organization.identifier`. `location.address-city` narrows a search by state.
+	// code or its first two or more digits), `location.address-state`, `name`, one pharmacy's
+	// `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`.
+	// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
+	// place or name.
 	Specialty *string
 
 	// LocationAddressState is `location.address-state`. A pharmacy search's state: the two-letter code
@@ -1662,7 +1671,19 @@ func (c *Client) ReadLocation(ctx context.Context, id string, opts ...Option) (*
 // Read one organization, payer or network by id, as returned by a search on this service. A
 // pharmacy's organization (`Organization-pharmacy-{NPI}`, from a pharmacy search on
 // `HealthcareService`) is read back from the same records as a pharmacy search, a deactivated
-// pharmacy marked `active: false`; `Organization-{NPI}` is the directory's own record.
+// pharmacy marked `active: false`; `Organization-{NPI}` is the directory's own record. A Medicare
+// Part D plan's pharmacy networks are read by id, and no `Organization` search lists them:
+// `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks, one for
+// each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`,
+// `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id
+// as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order
+// network may be a pharmacy search's only criterion; a retail network narrows a search by place or
+// name. A read answers an `Organization` typed `ntwk`, named for the plan and the kind, with its
+// contract's name in `partOf` as CMS's file writes it, the contract year as HL7's
+// organization-period extension, the CMS file in `meta.source` and the last day it covers in the
+// `lastSourceSync` extension on `meta`. A plan CMS's file for the month does not hold, and a kind
+// the plan lists no pharmacy of, each answer 404 and say which. The directory's own searches refuse
+// a Part D network's id.
 //
 // GET /v1/fhir/r4/Organization/{id} (readOrganization):
 // https://docs.haau3.com/api-reference/provider-directory/read-an-organization
@@ -1864,10 +1885,12 @@ func (c *Client) SearchEndpoint(ctx context.Context, params SearchEndpointParams
 // category `pharm` and its NUCC pharmacy codes as `specialty`, provided by an organization at a
 // store. Start the search with `service-category=pharm` (every kind) or `specialty` (one kind or
 // several, separated by commas). A pharmacy search needs any one of: `location.address-postalcode`
-// (a ZIP code or its first two or more digits), `location.address-state`, `name`, or one pharmacy's
-// `organization` or `organization.identifier`. `location.address-city` narrows a search by state.
-// Add `_include=HealthcareService:organization` and `_include=HealthcareService:location` to get
-// each pharmacy's organization (its NPI) and store (its address) in the same bundle.
+// (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's
+// `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`.
+// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
+// place or name. Add `_include=HealthcareService:organization` and
+// `_include=HealthcareService:location` to get each pharmacy's organization (its NPI) and store
+// (its address) in the same bundle.
 //
 // Results come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on
 // every page, and the searchset carries `total`. A continuation goes on in that order from the last
@@ -1884,6 +1907,25 @@ func (c *Client) SearchEndpoint(ctx context.Context, params SearchEndpointParams
 // since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A
 // pharmacy's ids are read by id; the directory's own searches refuse them. One store can bill under
 // more than one NPI, and each is served as its own pharmacy.
+//
+// **A Medicare Part D plan's pharmacies**: add `network` to a pharmacy search. A Part D plan names
+// up to four networks, one for each kind of pharmacy CMS's Part D files flag: `retail`,
+// `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is
+// `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it:
+// `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy
+// search's only criterion; a retail network narrows a search by place or name. Every pharmacy's
+// service carries haau3's Part D Listing extension
+// (`https://fhir.haau3.com/platform/StructureDefinition/part-d-listing`): `listed`, whether any
+// Medicare Part D plan's pharmacy list names it; `asOf`, the month CMS's Part D file covers; and
+// `contractYear`, the year that file's plans are for, which from October is the coming year. In a
+// search narrowed by `network`, each pharmacy also names every one of that plan's networks that
+// lists it, in NDH's Network Reference extension, so a search of a plan's retail network shows
+// which pharmacies it prefers. CMS publishes the files monthly, and a plan can change its list from
+// one month to the next. A list names retail and mail order pharmacies only, and can name an
+// organization NPPES does not class as a pharmacy, which no pharmacy search returns:
+// `InsurancePlan/{id}/$in-network` answers for one by its NPI. If the Part D files cannot be read,
+// a search with no `network` still answers, without the extension, and its bundle says so in an
+// `OperationOutcome` entry.
 //
 // GET /v1/fhir/r4/HealthcareService (searchHealthcareService):
 // https://docs.haau3.com/api-reference/provider-directory/find-healthcare-services-and-pharmacies
@@ -1944,6 +1986,19 @@ func (c *Client) SearchLocation(ctx context.Context, params SearchLocationParams
 // An NPI search can return a parent organization beside the practice, when the parent lists the NPI
 // among several. `_revinclude` brings the roles, affiliations, locations and endpoints that point
 // at each match, up to 100 per page.
+//
+// A Medicare Part D plan's pharmacy networks are read by id, and no `Organization` search lists
+// them: `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks,
+// one for each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`,
+// `preferred-retail`, `preferred-mail-order`. A network's id is
+// `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it:
+// `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy
+// search's only criterion; a retail network narrows a search by place or name. A read answers an
+// `Organization` typed `ntwk`, named for the plan and the kind, with its contract's name in
+// `partOf` as CMS's file writes it, the contract year as HL7's organization-period extension, the
+// CMS file in `meta.source` and the last day it covers in the `lastSourceSync` extension on `meta`.
+// A plan CMS's file for the month does not hold, and a kind the plan lists no pharmacy of, each
+// answer 404 and say which. The directory's own searches refuse a Part D network's id.
 //
 // GET /v1/fhir/r4/Organization (searchOrganization):
 // https://docs.haau3.com/api-reference/provider-directory/find-organizations-payers-and-networks
