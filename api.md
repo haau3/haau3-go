@@ -2,7 +2,7 @@
 
 # API reference
 
-Every operation of the haau3 platform API (`1.0.0-preview.45`) is a method on `*haau3.Client`, named by
+Every operation of the haau3 platform API (`1.0.0-preview.49`) is a method on `*haau3.Client`, named by
 its operationId in Go's style (`fhirMetadata` is `FHIRMetadata`). Each links to its page on
 docs.haau3.com, which shows its parameters and an example exchange. Every method takes a
 `context.Context` first; then the path values; then `body` for an operation that takes one;
@@ -16,7 +16,7 @@ checked before sending: `ProcessMessage` and `SandboxProcessMessage` takes `With
 
 `Client.Batch` sends several of these as one request, each with its own answer or error, from the
 entries `haau3.Calls` makes. It takes every operation on the FHIR base except `FHIRBatch`, `ProcessMessage` and `ReconcileMedications`:
-34 of the 39. See the README's "Several requests in one".
+38 of the 43. See the README's "Several requests in one".
 
 ## FHIR base
 
@@ -85,7 +85,7 @@ FHIR Questionnaire, served as its source publishes it. This service holds copies
 
 ## Medical Benefits
 
-FHIR InsurancePlan: what a Medicare Advantage or ACA Marketplace plan covers and what a member pays, read from the files CMS publishes. Every plan names the CMS release it was read from. Read a plan by its id, or search by identifier, name, state or county, and check whether the CMS National Provider Directory lists providers in a plan's network.
+FHIR InsurancePlan: what a Medicare Advantage or ACA Marketplace plan covers and what a member pays, read from the files CMS publishes. Every plan names the CMS release it was read from. Read a plan by its id, or search by identifier, name, state or county, and check whether the CMS National Provider Directory lists providers in a plan's network. A Medicare Part D formulary and a Part D plan's drug plan are InsurancePlans too, read on the same path by their own forms of id, and counted as Pharmacy Benefits.
 
 | Method | Request | What it does |
 |---|---|---|
@@ -96,11 +96,15 @@ FHIR InsurancePlan: what a Medicare Advantage or ACA Marketplace plan covers and
 
 ## Pharmacy Benefits
 
-The CARIN Consumer Real-Time Pharmacy Benefit Check as FHIR messaging: what a medication would cost a member under their coverage, or its price at pharmacies near a ZIP code, in real time, from the sources this service connects to. A member's request receives patient data, so send it only under an executed agreement.
+The CARIN Consumer Real-Time Pharmacy Benefit Check as FHIR messaging: what a medication would cost a member under their coverage, or its price at pharmacies near a ZIP code, in real time, from the sources this service connects to. A member's request receives patient data, so send it only under an executed agreement. And Medicare Part D from CMS's monthly file, in the shape of HL7's Da Vinci US Drug Formulary guide: which drugs each formulary lists, at which tier and with which limits, and each plan's drug plan, with what each tier costs.
 
 | Method | Request | What it does |
 |---|---|---|
 | [`ProcessMessage(ctx, body)`](https://docs.haau3.com/api-reference/pharmacy-benefits/check-what-a-medication-costs-pharmacy-benefit-check) | `POST /v1/fhir/r4/$process-message` | Check what a medication costs (pharmacy benefit check) |
+| [`SearchBasic(ctx, params)`](https://docs.haau3.com/api-reference/pharmacy-benefits/find-drugs-on-a-part-d-formulary) | `GET /v1/fhir/r4/Basic` | Find drugs on a Part D formulary |
+| [`ReadBasic(ctx, id)`](https://docs.haau3.com/api-reference/pharmacy-benefits/read-a-drug-on-a-part-d-formulary) | `GET /v1/fhir/r4/Basic/{id}` | Read a drug on a Part D formulary |
+| [`SearchMedicationKnowledge(ctx, params)`](https://docs.haau3.com/api-reference/pharmacy-benefits/find-drugs-any-part-d-formulary-lists) | `GET /v1/fhir/r4/MedicationKnowledge` | Find drugs any Part D formulary lists |
+| [`ReadMedicationKnowledge(ctx, id)`](https://docs.haau3.com/api-reference/pharmacy-benefits/read-a-drug-a-part-d-formulary-lists) | `GET /v1/fhir/r4/MedicationKnowledge/{id}` | Read a drug a Part D formulary lists |
 
 ## MedList
 
