@@ -12,7 +12,7 @@ import (
 )
 
 // SpecVersion is the version of the API's spec this release was generated from.
-const SpecVersion = "1.0.0-preview.45"
+const SpecVersion = "1.0.0-preview.49"
 
 // Each operation of the spec: its method, its path and what its answer may be.
 var (
@@ -25,10 +25,12 @@ var (
 	opFHIRMetadata                  = operation{id: "fhirMetadata", method: "GET", path: "/v1/fhir/r4/metadata", expects: []string{"CapabilityStatement", "TerminologyCapabilities"}}
 	opListInsurancePlanCounties     = operation{id: "listInsurancePlanCounties", method: "GET", path: "/v1/fhir/r4/InsurancePlan/$counties", expects: []string{"Parameters"}}
 	opProcessMessage                = operation{id: "processMessage", method: "POST", path: "/v1/fhir/r4/$process-message", expects: []string{"Bundle"}, bodyTypes: []string{"Bundle"}, headers: []declaredHeader{{wire: "Payer-Authorization", option: "WithPayerAuthorization", maxLength: 4096, pattern: regexp.MustCompile("^[Bb][Ee][Aa][Rr][Ee][Rr] +[A-Za-z0-9\\-._~+/]+=*$")}}}
+	opReadBasic                     = operation{id: "readBasic", method: "GET", path: "/v1/fhir/r4/Basic/{id}", expects: []string{"Basic"}}
 	opReadEndpoint                  = operation{id: "readEndpoint", method: "GET", path: "/v1/fhir/r4/Endpoint/{id}", expects: []string{"Endpoint"}}
 	opReadHealthcareService         = operation{id: "readHealthcareService", method: "GET", path: "/v1/fhir/r4/HealthcareService/{id}", expects: []string{"HealthcareService"}}
 	opReadInsurancePlan             = operation{id: "readInsurancePlan", method: "GET", path: "/v1/fhir/r4/InsurancePlan/{id}", expects: []string{"InsurancePlan"}}
 	opReadLocation                  = operation{id: "readLocation", method: "GET", path: "/v1/fhir/r4/Location/{id}", expects: []string{"Location"}}
+	opReadMedicationKnowledge       = operation{id: "readMedicationKnowledge", method: "GET", path: "/v1/fhir/r4/MedicationKnowledge/{id}", expects: []string{"MedicationKnowledge"}}
 	opReadOrganization              = operation{id: "readOrganization", method: "GET", path: "/v1/fhir/r4/Organization/{id}", expects: []string{"Organization"}}
 	opReadOrganizationAffiliation   = operation{id: "readOrganizationAffiliation", method: "GET", path: "/v1/fhir/r4/OrganizationAffiliation/{id}", expects: []string{"OrganizationAffiliation"}}
 	opReadPractitioner              = operation{id: "readPractitioner", method: "GET", path: "/v1/fhir/r4/Practitioner/{id}", expects: []string{"Practitioner"}}
@@ -39,10 +41,12 @@ var (
 	opReconcileMedications          = operation{id: "reconcileMedications", method: "POST", path: "/v1/fhir/r4/$reconcile-medications", expects: []string{"Bundle"}, bodyTypes: []string{"Bundle", "Parameters"}}
 	opSandboxMetadata               = operation{id: "sandboxMetadata", method: "GET", path: "/v1/sandbox/fhir/r4/metadata", expects: []string{"CapabilityStatement"}}
 	opSandboxProcessMessage         = operation{id: "sandboxProcessMessage", method: "POST", path: "/v1/sandbox/fhir/r4/$process-message", expects: []string{"Bundle"}, bodyTypes: []string{"Bundle"}, headers: []declaredHeader{{wire: "Payer-Authorization", option: "WithPayerAuthorization", maxLength: 4096, pattern: regexp.MustCompile("^[Bb][Ee][Aa][Rr][Ee][Rr] +[A-Za-z0-9\\-._~+/]+=*$")}}}
+	opSearchBasic                   = operation{id: "searchBasic", method: "GET", path: "/v1/fhir/r4/Basic", expects: []string{"Bundle"}}
 	opSearchEndpoint                = operation{id: "searchEndpoint", method: "GET", path: "/v1/fhir/r4/Endpoint", expects: []string{"Bundle"}}
 	opSearchHealthcareService       = operation{id: "searchHealthcareService", method: "GET", path: "/v1/fhir/r4/HealthcareService", expects: []string{"Bundle"}}
 	opSearchInsurancePlan           = operation{id: "searchInsurancePlan", method: "GET", path: "/v1/fhir/r4/InsurancePlan", expects: []string{"Bundle"}}
 	opSearchLocation                = operation{id: "searchLocation", method: "GET", path: "/v1/fhir/r4/Location", expects: []string{"Bundle"}}
+	opSearchMedicationKnowledge     = operation{id: "searchMedicationKnowledge", method: "GET", path: "/v1/fhir/r4/MedicationKnowledge", expects: []string{"Bundle"}}
 	opSearchOrganization            = operation{id: "searchOrganization", method: "GET", path: "/v1/fhir/r4/Organization", expects: []string{"Bundle"}}
 	opSearchOrganizationAffiliation = operation{id: "searchOrganizationAffiliation", method: "GET", path: "/v1/fhir/r4/OrganizationAffiliation", expects: []string{"Bundle"}}
 	opSearchPractitioner            = operation{id: "searchPractitioner", method: "GET", path: "/v1/fhir/r4/Practitioner", expects: []string{"Bundle"}}
@@ -185,6 +189,62 @@ func (p ListInsurancePlanCountiesParams) query() (query, error) {
 	return q, nil
 }
 
+// SearchBasicParams holds SearchBasic's query parameters. A nil field is not sent.
+type SearchBasicParams struct {
+	// Formulary is `formulary`. The formulary an item is on: `InsurancePlan/Formulary-00027002` or
+	// `Formulary-00027002`, several separated by commas, up to 20. A formulary that does not exist is
+	// refused by name.
+	Formulary *string
+
+	// Subject is `subject`. The drug: `MedicationKnowledge/FormularyDrug-311354` or
+	// `FormularyDrug-311354`, its RxNorm code after `FormularyDrug-`, several separated by commas, up
+	// to 20. A search that names a drug and a formulary and finds no item says so in an
+	// `OperationOutcome` entry, with the month of CMS's file.
+	Subject *string
+
+	// DrugTier is `drug-tier`. The Part D tier, `1` to `6`, bare or as
+	// `https://fhir.haau3.com/platform/CodeSystem/part-d-drug-tier|1`, several separated by commas, up
+	// to 20. Narrows a search; it is not one by itself.
+	DrugTier *string
+
+	// PharmacyBenefitType is `pharmacy-benefit-type`. A way to fill the drug that every plan on the
+	// formulary prices: `1-month-in-retail`, `1-month-in-mail`, `3-month-in-retail`,
+	// `3-month-in-mail`, bare or with the system of HL7's Da Vinci US Drug Formulary guide, several
+	// separated by commas, up to 20. Narrows a search; it is not one by itself.
+	PharmacyBenefitType *string
+
+	// ID is `_id`. An item's id, `FormularyItem-00027002-311354`, several separated by commas, up to
+	// 20.
+	ID *string
+
+	// Include is `_include`. `Basic:formulary` adds each item's formulary (an InsurancePlan) and
+	// `Basic:subject` its drug (a MedicationKnowledge). Send both to have both. Included resources do
+	// not count toward `_count`. One of: Basic:formulary, Basic:subject.
+	Include []string
+
+	// Count is `_count`. Page size, 1 to 100, 25 by default. A larger value is refused rather than
+	// quietly reduced.
+	Count *int
+
+	// Page is `page`. The next page's cursor, from the `next` link of the page before. It is opaque
+	// and belongs to the one search; once a newer month of CMS's file is served, a later page answers
+	// `410`, so start the search again.
+	Page *string
+}
+
+func (p SearchBasicParams) query() (query, error) {
+	var q query
+	q.string("formulary", p.Formulary)
+	q.string("subject", p.Subject)
+	q.string("drug-tier", p.DrugTier)
+	q.string("pharmacy-benefit-type", p.PharmacyBenefitType)
+	q.string("_id", p.ID)
+	q.strings("_include", p.Include)
+	q.int("_count", p.Count)
+	q.string("page", p.Page)
+	return q, nil
+}
+
 // SearchEndpointParams holds SearchEndpoint's query parameters. A nil field is not sent.
 type SearchEndpointParams struct {
 	// Organization is `organization`. The endpoints one organization manages. Give a Organization id,
@@ -264,10 +324,11 @@ type SearchHealthcareServiceParams struct {
 	// ServiceCategory is `service-category`. `pharm`, bare or as
 	// `http://terminology.hl7.org/CodeSystem/ndh-healthcare-service-category|pharm`: every pharmacy,
 	// of any kind. Starts a pharmacy search, as `specialty` does. A pharmacy search needs any one of:
-	// `location.address-postalcode` (a ZIP code or its first two or more digits),
-	// `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or
-	// a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by
-	// state, and a retail `network` narrows a search by place or name.
+	// `location.near` (a point), `location.address-postalcode` (a ZIP code or its first two or more
+	// digits), `location.address-state`, `name`, one pharmacy's `organization` or
+	// `organization.identifier`, or a Medicare Part D plan's mail order `network`.
+	// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
+	// place or name.
 	ServiceCategory *string
 
 	// Specialty is `specialty`. A NUCC pharmacy code, bare or as
@@ -277,11 +338,11 @@ type SearchHealthcareServiceParams struct {
 	// specific one, so send `333600000X,3336C0003X` to find either, or `service-category=pharm` for
 	// every kind. Only pharmacy codes (333600000X, 3336C0002X, 3336C0003X, 3336C0004X, 3336H0001X,
 	// 3336I0012X, 3336L0003X, 3336M0002X, 3336M0003X, 3336N0007X, 3336S0011X, 332000000X, 332100000X,
-	// 332800000X) are served. A pharmacy search needs any one of: `location.address-postalcode` (a ZIP
-	// code or its first two or more digits), `location.address-state`, `name`, one pharmacy's
-	// `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`.
-	// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
-	// place or name.
+	// 332800000X) are served. A pharmacy search needs any one of: `location.near` (a point),
+	// `location.address-postalcode` (a ZIP code or its first two or more digits),
+	// `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or
+	// a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by
+	// state, and a retail `network` narrows a search by place or name.
 	Specialty *string
 
 	// LocationAddressState is `location.address-state`. A pharmacy search's state: the two-letter code
@@ -298,6 +359,15 @@ type SearchHealthcareServiceParams struct {
 	// whose name starts with this, so `Miami` also finds Miami Beach. Two or more letters. Send it
 	// with `location.address-state`.
 	LocationAddressCity *string
+
+	// LocationNear is `location.near`. Finds pharmacies near a point, nearest first: FHIR's `near` on
+	// the pharmacy's store, as `[latitude]|[longitude]|[distance]|[units]`, in decimal degrees
+	// (WGS84), for example `25.7743|-80.1937|5|[mi_us]`. Only pharmacies within that straight-line
+	// distance are returned, nearest first. `distance` is at most 50 miles (80.46 km), and without it
+	// a point search reaches 50 miles. `units` is `km` (the default) or `[mi_us]` for miles, and each
+	// match's distance comes back in the same unit. One point per search. Stands alone on a pharmacy
+	// search, and narrows any other.
+	LocationNear *string
 
 	// Name is `name`. Finds the pharmacies whose name, or a name they do business as, starts with
 	// this. Two or more letters. Stands alone on a pharmacy search.
@@ -354,6 +424,7 @@ func (p SearchHealthcareServiceParams) query() (query, error) {
 	q.string("location.address-state", p.LocationAddressState)
 	q.string("location.address-postalcode", p.LocationAddressPostalcode)
 	q.string("location.address-city", p.LocationAddressCity)
+	q.string("location.near", p.LocationNear)
 	q.string("name", p.Name)
 	q.string("organization", p.Organization)
 	q.string("organization.identifier", p.OrganizationIdentifier)
@@ -374,11 +445,13 @@ type SearchInsurancePlanParams struct {
 	// `H2406_013_0`). A Marketplace plan by its HIOS plan id
 	// (`https://haau3.com/fhir/NamingSystem/hios-plan-id`: `19898FL0340001-01`) or its standard
 	// component (`https://haau3.com/fhir/NamingSystem/hios-standard-component-id`: `19898FL0340001`),
-	// which finds every variant.
+	// which finds every variant. With `type=DRUGPOL`, a Medicare Part D formulary by CMS's formulary
+	// id, which has no system: `00027002`.
 	Identifier *string
 
 	// Name is `name`. The start of the plan's name, ignoring case and accents. `name:contains` matches
-	// anywhere in the name and `name:exact` the whole name exactly; give one form.
+	// anywhere in the name and `name:exact` the whole name exactly; give one form. With
+	// `type=DRUGPOL`, the formulary's name.
 	Name *string
 
 	// NameContains is `name:contains`. Part of the plan's name, anywhere in it, ignoring case and
@@ -401,8 +474,15 @@ type SearchInsurancePlanParams struct {
 	CoverageAreaCounty *string
 
 	// Type is `type`. `mediadv` for Medicare Advantage or `qhp` for the Marketplace, from
-	// `http://terminology.hl7.org/CodeSystem/insurance-product-type`.
+	// `http://terminology.hl7.org/CodeSystem/insurance-product-type`. `DRUGPOL`, from
+	// `http://terminology.hl7.org/CodeSystem/v3-ActCode`, finds Medicare Part D formularies instead of
+	// plans, and is a search by itself: it takes `identifier`, a form of `name` and `_id`, and refuses
+	// the parameters that find plans by where they are sold or to whom.
 	Type *string
+
+	// ID is `_id`. With `type=DRUGPOL`, a formulary's id, `Formulary-00027002`, several separated by
+	// commas. A plan is read by its id instead: `GET InsurancePlan/{id}`.
+	ID *string
 
 	// SoldTo is `sold-to`. `individuals` for the plans a person can buy on their own, or
 	// `employer-groups` for the plans sold only to employer and union groups (Medicare Advantage) or
@@ -429,6 +509,7 @@ func (p SearchInsurancePlanParams) query() (query, error) {
 	q.string("coverage-area-state", p.CoverageAreaState)
 	q.string("coverage-area-county", p.CoverageAreaCounty)
 	q.string("type", p.Type)
+	q.string("_id", p.ID)
 	q.string("sold-to", p.SoldTo)
 	q.int("_count", p.Count)
 	q.string("page", p.Page)
@@ -505,68 +586,115 @@ func (p SearchLocationParams) query() (query, error) {
 	return q, nil
 }
 
+// SearchMedicationKnowledgeParams holds SearchMedicationKnowledge's query parameters. A nil field is not sent.
+type SearchMedicationKnowledgeParams struct {
+	// Code is `code`. An RxNorm code, bare or as `http://www.nlm.nih.gov/research/umls/rxnorm|311354`,
+	// several separated by commas, up to 20. It matches a drug's own code or one of its dose form
+	// groups', so a group's code finds every drug in it.
+	Code *string
+
+	// DrugName is `drug-name`. The start of RxNorm's name for the drug or one of its dose form groups,
+	// ignoring case: `lisinopril 5`. 1 to 100 characters.
+	DrugName *string
+
+	// ID is `_id`. A drug's id, `FormularyDrug-311354`, several separated by commas, up to 20.
+	ID *string
+
+	// Count is `_count`. Page size, 1 to 100, 25 by default. A larger value is refused rather than
+	// quietly reduced.
+	Count *int
+
+	// Page is `page`. The next page's cursor, from the `next` link of the page before. It is opaque
+	// and belongs to the one search; once a newer month of CMS's file is served, a later page answers
+	// `410`, so start the search again.
+	Page *string
+}
+
+func (p SearchMedicationKnowledgeParams) query() (query, error) {
+	var q query
+	q.string("code", p.Code)
+	q.string("drug-name", p.DrugName)
+	q.string("_id", p.ID)
+	q.int("_count", p.Count)
+	q.string("page", p.Page)
+	return q, nil
+}
+
 // SearchOrganizationParams holds SearchOrganization's query parameters. A nil field is not sent.
 type SearchOrganizationParams struct {
-	// Name is `name`. Matches the organization's name.
+	// Name is `name`. Matches the organization's name. On a pharmacy search (`type=pharmacy`), two or
+	// more letters of the start of the pharmacy's name or a name it does business as.
 	Name *string
 
 	// Identifier is `identifier`. An organization's NPI, as `{system}|{npi}` or a bare 10-digit value,
 	// under the same systems `Practitioner` accepts. An NPI search can return more than the practice
 	// that holds the NPI: a parent organization that lists it among several NPIs is a match too,
-	// because it carries the NPI as an NPI.
+	// because it carries the NPI as an NPI. On a pharmacy search (`type=pharmacy`), the one pharmacy
+	// that holds the NPI.
 	Identifier *string
 
-	// Partof is `partof`. The organizations that are part of one organization. Give a Organization id,
+	// Partof is `partof`. The organizations that are part of one organization. Refused on a pharmacy
+	// search, whose organizations name a parent by its name alone. Give a Organization id,
 	// `Organization/{id}`, or the `fullUrl` this service returned. An address on another server is
 	// refused.
 	Partof *string
 
 	// Type is `type`. An organization type from
 	// `http://terminology.hl7.org/CodeSystem/organization-type`, bare or with that system: `prov` for
-	// healthcare providers, `pay` for payers, `ntwk` for insurance networks. `ntwk` is also accepted
-	// under Plan-Net's `http://hl7.org/fhir/us/davinci-pdex-plan-net/CodeSystem/OrgTypeCS`.
-	// `type=ntwk` and `type=pay` may stand alone, to list every network or every payer; any other type
-	// narrows a search. The directory records networks by the text of their type rather than a code;
-	// this service searches that text and confirms each answer is a network, and answers 502 rather
-	// than serve one that is not. A NUCC provider taxonomy code is refused: the directory's
-	// organizations carry none, and pharmacies are searched as `HealthcareService`
-	// (`service-category=pharm`).
+	// healthcare providers, `pay` for payers, `ntwk` for insurance networks, `pharmacy` for
+	// pharmacies. `ntwk` is also accepted under Plan-Net's
+	// `http://hl7.org/fhir/us/davinci-pdex-plan-net/CodeSystem/OrgTypeCS`. `type=ntwk` and `type=pay`
+	// may stand alone, to list every network or every payer; `type=pharmacy` starts a pharmacy search,
+	// which needs a place, a name or an NPI beside it; any other type narrows a search. The directory
+	// records networks by the text of their type rather than a code; this service searches that text
+	// and confirms each answer is a network, and answers 502 rather than serve one that is not. A NUCC
+	// provider taxonomy code is refused: the directory's organizations carry none, and pharmacies are
+	// searched as `HealthcareService` (`service-category=pharm`), and their organizations with
+	// `type=pharmacy`.
 	Type *string
 
-	// Active is `active`. `true` or `false`. Narrows a search; cannot be used on its own.
+	// Active is `active`. `true` or `false`. Narrows a search; cannot be used on its own. On a
+	// pharmacy search, `true` keeps the pharmacies NPPES lists as active and `false` the ones it lists
+	// as deactivated since its November 2026 monthly file; without it, both are returned, each marked
+	// by `active`.
 	Active *bool
 
 	// AddressCity is `address-city`. Narrows a search by city; cannot be used on its own. Matches any
-	// of the organization's addresses, so a result can still list addresses in another city.
+	// of the organization's addresses, so a result can still list addresses in another city. On a
+	// pharmacy search, two or more letters of the start of the store's city, beside `address-state`.
 	AddressCity *string
 
 	// AddressState is `address-state`. Narrows a search by state; cannot be used on its own. Matches
-	// any of the organization's addresses, so a result can still list addresses in another state.
+	// any of the organization's addresses, so a result can still list addresses in another state. On a
+	// pharmacy search, the two-letter code of the store's state; it stands alone there.
 	AddressState *string
 
 	// AddressPostalcode is `address-postalcode`. Narrows a search by postal code; cannot be used on
 	// its own. Matches any of the organization's addresses, so a result can still list addresses in
-	// another postal code.
+	// another postal code. On a pharmacy search, a ZIP code, ZIP+4, or its first two or more digits,
+	// matched against the store's address only; it stands alone there.
 	AddressPostalcode *string
 
 	// Include is `_include`. `Organization:partof` brings the organization each match is part of.
-	// Repeat the parameter to include several. Included entries do not count toward `_count`. One of:
-	// Organization:partof.
+	// Refused on a pharmacy search. Repeat the parameter to include several. Included entries do not
+	// count toward `_count`. One of: Organization:partof.
 	Include []string
 
 	// Revinclude is `_revinclude`. Bring the records that point at each match:
 	// `PractitionerRole:organization`, `OrganizationAffiliation:primary-organization`,
 	// `OrganizationAffiliation:participating-organization`, `Location:organization`,
-	// `Endpoint:organization` or `Organization:partof`. Repeat the parameter to include several.
-	// Included entries do not count toward `_count`. The directory returns at most 100 included
-	// records per page; a page with more is refused with a 502 rather than served short. One of:
-	// PractitionerRole:organization, OrganizationAffiliation:primary-organization,
+	// `Endpoint:organization` or `Organization:partof`. Refused on a pharmacy search. Repeat the
+	// parameter to include several. Included entries do not count toward `_count`. The directory
+	// returns at most 100 included records per page; a page with more is refused with a 502 rather
+	// than served short. One of: PractitionerRole:organization,
+	// OrganizationAffiliation:primary-organization,
 	// OrganizationAffiliation:participating-organization, Location:organization,
 	// Endpoint:organization, Organization:partof.
 	Revinclude []string
 
 	// ID is `_id`. A Organization id. Searching by id rather than reading it lets one request also
-	// bring the records an `_include` or `_revinclude` names.
+	// bring the records an `_include` or `_revinclude` names. Refused on a pharmacy search
+	// (`type=pharmacy`): read the pharmacy's organization by its id, or find it with `identifier`.
 	ID *string
 
 	// Summary is `_summary`. `count` only: answers how many records match, as `total`, with no
@@ -1606,6 +1734,19 @@ func (c *Client) ProcessMessage(ctx context.Context, body *fhir.Bundle, opts ...
 	return call(ctx, c, &opProcessMessage, nil, nil, nil, bodyOf(body), decodeAs[fhir.Bundle], opts)
 }
 
+// ReadBasic: Read a drug on a Part D formulary.
+//
+// Read one item of a Medicare Part D formulary by its id, `FormularyItem-` followed by CMS's
+// formulary id and the drug's RxNorm code: `FormularyItem-00027002-311354`. So a caller holding a
+// formulary and an RxNorm code reads the item with no search. A drug not on the formulary answers
+// `404`, saying so with the month of CMS's file.
+//
+// GET /v1/fhir/r4/Basic/{id} (readBasic):
+// https://docs.haau3.com/api-reference/pharmacy-benefits/read-a-drug-on-a-part-d-formulary
+func (c *Client) ReadBasic(ctx context.Context, id string, opts ...Option) (*fhir.Basic, error) {
+	return call(ctx, c, &opReadBasic, []string{id}, nil, nil, nil, decodeAs[fhir.Basic], opts)
+}
+
 // ReadEndpoint: Read an Endpoint.
 //
 // Read one endpoint by id, as returned by a search on this service.
@@ -1641,7 +1782,29 @@ func (c *Client) ReadHealthcareService(ctx context.Context, id string, opts ...O
 // three digits (`H2406-013-000`); a Marketplace plan's is its HIOS plan id with the variant
 // (`19898FL0340001-01`). The plan conforms to the haau3 Medical Benefits profile and to the SBC
 // InsurancePlan profile of the CARIN Digital Insurance Card guide, 2.0.0-ballot, and names the CMS
-// release it was read from.
+// release it was read from. A Medicare Advantage plan with Part D names its Part D formulary on its
+// coverage, in Da Vinci's FormularyReference extension; when the formulary could not be read, the
+// plan is answered without it and tagged `SUBSETTED`.
+//
+// A Medicare Part D formulary is read here too, by its id: `Formulary-00027002`, as the Formulary
+// of HL7's Da Vinci US Drug Formulary guide, 2.1.0, from CMS's monthly file. A formulary read is
+// counted as Pharmacy Benefits.
+//
+// So is a Medicare Part D plan's drug plan, by the plan's id after `DrugPlan-`:
+// `DrugPlan-H2406-013-000`. It is an InsurancePlan of its own, beside the plan's medical one, as
+// the PayerInsurancePlan of the same Da Vinci guide: the plan's formulary, its pharmacy networks,
+// its deductible, and what each tier costs for each way to fill a prescription, from CMS's monthly
+// file. The costs are those of the initial coverage phase for a person with no subsidy, each a
+// copay in dollars or a coinsurance in percent, with a qualifier saying whether the plan's
+// deductible comes first; they may not be what a member pays at the pharmacy. A way to fill the
+// guide's codes do not name, a two-month supply or a pharmacy the plan lists as preferred, carries
+// one of eight interim codes
+// (`https://fhir.haau3.com/platform/CodeSystem/part-d-pharmacy-benefit-type`), and a cost the file
+// gives with a minimum or a maximum carries them in the extension
+// `https://fhir.haau3.com/platform/StructureDefinition/part-d-cost-range`. Every plan in CMS's
+// monthly Part D file has a drug plan, a stand-alone drug plan included, which has no medical
+// InsurancePlan; the file leaves out employer plans. No search finds a drug plan. A drug plan read
+// is counted as Pharmacy Benefits.
 //
 // GET /v1/fhir/r4/InsurancePlan/{id} (readInsurancePlan):
 // https://docs.haau3.com/api-reference/medical-benefits/read-a-plan
@@ -1666,24 +1829,34 @@ func (c *Client) ReadLocation(ctx context.Context, id string, opts ...Option) (*
 	return call(ctx, c, &opReadLocation, []string{id}, nil, nil, nil, decodeAs[fhir.Location], opts)
 }
 
+// ReadMedicationKnowledge: Read a drug a Part D formulary lists.
+//
+// Read one drug by its id, `FormularyDrug-` followed by its RxNorm code: `FormularyDrug-311354`. A
+// drug no Part D formulary lists answers `404`.
+//
+// GET /v1/fhir/r4/MedicationKnowledge/{id} (readMedicationKnowledge):
+// https://docs.haau3.com/api-reference/pharmacy-benefits/read-a-drug-a-part-d-formulary-lists
+func (c *Client) ReadMedicationKnowledge(ctx context.Context, id string, opts ...Option) (*fhir.MedicationKnowledge, error) {
+	return call(ctx, c, &opReadMedicationKnowledge, []string{id}, nil, nil, nil, decodeAs[fhir.MedicationKnowledge], opts)
+}
+
 // ReadOrganization: Read an Organization.
 //
 // Read one organization, payer or network by id, as returned by a search on this service. A
-// pharmacy's organization (`Organization-pharmacy-{NPI}`, from a pharmacy search on
-// `HealthcareService`) is read back from the same records as a pharmacy search, a deactivated
-// pharmacy marked `active: false`; `Organization-{NPI}` is the directory's own record. A Medicare
-// Part D plan's pharmacy networks are read by id, and no `Organization` search lists them:
-// `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks, one for
-// each kind of pharmacy CMS's Part D files flag: `retail`, `mail-order`, `preferred-retail`,
-// `preferred-mail-order`. A network's id is `Organization-part-d-{plan}-{kind}`, with the plan's id
-// as `InsurancePlan` serves it: `Organization-part-d-H2406-013-000-preferred-retail`. A mail order
-// network may be a pharmacy search's only criterion; a retail network narrows a search by place or
-// name. A read answers an `Organization` typed `ntwk`, named for the plan and the kind, with its
-// contract's name in `partOf` as CMS's file writes it, the contract year as HL7's
-// organization-period extension, the CMS file in `meta.source` and the last day it covers in the
-// `lastSourceSync` extension on `meta`. A plan CMS's file for the month does not hold, and a kind
-// the plan lists no pharmacy of, each answer 404 and say which. The directory's own searches refuse
-// a Part D network's id.
+// pharmacy's organization (`Organization-pharmacy-{NPI}`, from a pharmacy search) is read back from
+// the same records as a pharmacy search, a deactivated pharmacy marked `active: false`;
+// `Organization-{NPI}` is the directory's own record. A Medicare Part D plan's pharmacy networks
+// are read by id, and no `Organization` search lists them: `type=ntwk` lists the directory's own
+// networks. A Part D plan names up to four networks, one for each kind of pharmacy CMS's Part D
+// files flag: `retail`, `mail-order`, `preferred-retail`, `preferred-mail-order`. A network's id is
+// `Organization-part-d-{plan}-{kind}`, with the plan's id as `InsurancePlan` serves it:
+// `Organization-part-d-H2406-013-000-preferred-retail`. A mail order network may be a pharmacy
+// search's only criterion; a retail network narrows a search by place or name. A read answers an
+// `Organization` typed `ntwk`, named for the plan and the kind, with its contract's name in
+// `partOf` as CMS's file writes it, the contract year as HL7's organization-period extension, the
+// CMS file in `meta.source` and the last day it covers in the `lastSourceSync` extension on `meta`.
+// A plan CMS's file for the month does not hold, and a kind the plan lists no pharmacy of, each
+// answer 404 and say which. The directory's own searches refuse a Part D network's id.
 //
 // GET /v1/fhir/r4/Organization/{id} (readOrganization):
 // https://docs.haau3.com/api-reference/provider-directory/read-an-organization
@@ -1861,6 +2034,32 @@ func (c *Client) SandboxProcessMessage(ctx context.Context, body *fhir.Bundle, o
 	return call(ctx, c, &opSandboxProcessMessage, nil, nil, nil, bodyOf(body), decodeAs[fhir.Bundle], opts)
 }
 
+// SearchBasic: Find drugs on a Part D formulary.
+//
+// Search the items of the Medicare Part D formularies in CMS's monthly file: each a drug on one
+// formulary, as the FormularyItem of HL7's Da Vinci US Drug Formulary guide, 2.1.0 (a `Basic`). An
+// item states the drug's tier (`1` to `6`, from
+// `https://fhir.haau3.com/platform/CodeSystem/part-d-drug-tier`), whether it needs prior
+// authorization or step therapy, its quantity limit, and the ways to fill it that every plan on the
+// formulary prices, and names the month of CMS's file in the
+// `https://fhir.haau3.com/platform/StructureDefinition/part-d-data-month` extension. A search needs
+// `formulary`, `subject` or `_id`; `drug-tier` and `pharmacy-benefit-type` narrow it.
+// `_include=Basic:formulary` adds each item's formulary and `_include=Basic:subject` its drug;
+// `total` counts the items only.
+//
+// A search that finds no item answers `200` with an `OperationOutcome` entry saying so, with the
+// month of CMS's file: a drug not on a formulary is an answer. A formulary that does not exist is
+// refused by name. A formulary lists what a plan covers; it is not a statement of what a member
+// will pay or be given. Follow the `next` link to continue: its cursor belongs to the one search,
+// and answers `410` once a newer month is served.
+//
+// GET /v1/fhir/r4/Basic (searchBasic):
+// https://docs.haau3.com/api-reference/pharmacy-benefits/find-drugs-on-a-part-d-formulary
+func (c *Client) SearchBasic(ctx context.Context, params SearchBasicParams, opts ...Option) (*fhir.Bundle, error) {
+	query, err := params.query()
+	return call(ctx, c, &opSearchBasic, nil, query, err, nil, decodeAs[fhir.Bundle], opts)
+}
+
 // SearchEndpoint: Find endpoints.
 //
 // Search `Endpoint` by managing organization; `connection-type`, `status` and `name` narrow a
@@ -1884,24 +2083,39 @@ func (c *Client) SearchEndpoint(ctx context.Context, params SearchEndpointParams
 // **Pharmacies**, modelled as NDH 2.0.0 models them: each match is a pharmacy service, with
 // category `pharm` and its NUCC pharmacy codes as `specialty`, provided by an organization at a
 // store. Start the search with `service-category=pharm` (every kind) or `specialty` (one kind or
-// several, separated by commas). A pharmacy search needs any one of: `location.address-postalcode`
-// (a ZIP code or its first two or more digits), `location.address-state`, `name`, one pharmacy's
-// `organization` or `organization.identifier`, or a Medicare Part D plan's mail order `network`.
-// `location.address-city` narrows a search by state, and a retail `network` narrows a search by
-// place or name. Add `_include=HealthcareService:organization` and
-// `_include=HealthcareService:location` to get each pharmacy's organization (its NPI) and store
-// (its address) in the same bundle.
+// several, separated by commas). A pharmacy search needs any one of: `location.near` (a point),
+// `location.address-postalcode` (a ZIP code or its first two or more digits),
+// `location.address-state`, `name`, one pharmacy's `organization` or `organization.identifier`, or
+// a Medicare Part D plan's mail order `network`. `location.address-city` narrows a search by state,
+// and a retail `network` narrows a search by place or name. Add
+// `_include=HealthcareService:organization` and `_include=HealthcareService:location` to get each
+// pharmacy's organization (its NPI) and store (its address) in the same bundle.
 //
-// Results come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on
-// every page, and the searchset carries `total`. A continuation goes on in that order from the last
-// pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES,
-// CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly, until CMS's National
-// Provider Directory serves them. Each resource's `meta.source` names the CMS file its record came
-// from, which may no longer open once CMS removes it, and its `lastSourceSync` extension on `meta`
-// the last day of NPPES data the answer holds. Each pharmacy is found and served at its primary
-// practice address. A pharmacy's three ids, its service's, its organization's
-// (`Organization-pharmacy-{NPI}`) and its store's, are read back from the same records, so a search
-// and a read return the same record; they would change if the search moved to the directory.
+// A pharmacy search that sends `location.near`, or a five-digit ZIP code or ZIP+4 in
+// `location.address-postalcode`, comes nearest first: from the point sent, or from the ZIP code
+// area's internal point as the U.S. Census Bureau publishes it. Each match carries its
+// straight-line distance in `search.extension`, HL7's `location-distance`
+// (`http://hl7.org/fhir/StructureDefinition/location-distance`), in the unit `location.near` asked
+// for and otherwise in kilometres, and ties go by NPI. A store's point is in `Location.position`,
+// from the U.S. Census Bureau's geocoder, which places an address along its street's range of
+// numbers. A store it could not place has no `position` and is measured from its own ZIP code
+// area's point instead, its distance marked approximate by haau3's `location-distance-approximate`
+// extension (`https://fhir.haau3.com/platform/StructureDefinition/location-distance-approximate`,
+// `true`); a point search includes it when that point is within its distance. Every store at its
+// own point comes first, then every one measured from its ZIP code area's point, each nearest
+// first, then every one with neither, with no distance, which a point search leaves out. A search
+// by a ZIP code's first digits, or by a ZIP code the Census Bureau gives no area, is not measured:
+// it comes in the order below, and its bundle says so in an `OperationOutcome` entry. Any other
+// pharmacy search comes in one fixed order, the pharmacy's name ignoring case and then its NPI.
+// Every order is the same on every page, the searchset carries `total`, and a continuation goes on
+// in that order from the last pharmacy shown, so the weekly update does not cut a search short.
+// Pharmacies come from NPPES, CMS's NPI Registry, through CMS's monthly and weekly files, updated
+// weekly. Each resource's `meta.source` names the CMS file its record came from, which may no
+// longer open once CMS removes it, and its `lastSourceSync` extension on `meta` the last day of
+// NPPES data the answer holds. Each pharmacy is found and served at its primary practice address. A
+// pharmacy's three ids, its service's, its organization's (`Organization-pharmacy-{NPI}`) and its
+// store's, are read back from the same records, so a search and a read return the same record; they
+// would change if pharmacies were ever served from CMS's National Provider Directory.
 // `Organization-{NPI}` is the directory's own record of an organization. A pharmacy NPPES lists as
 // deactivated is served marked `active: false`, with its deactivation date, if it was deactivated
 // since NPPES's November 2026 monthly file, and `active=true` asks for active pharmacies only. A
@@ -1950,8 +2164,19 @@ func (c *Client) SearchHealthcareService(ctx context.Context, params SearchHealt
 // a pointer to the coverage-area parameters, because in FHIR R4 they search a plan's contact
 // address.
 //
-// Drug-only and dental-only plans are not served. An identifier search that finds one answers no
-// plan and an `OperationOutcome` entry saying why.
+// A stand-alone drug plan and a dental-only plan are not medical plans, and no search finds one. An
+// identifier search that matches one answers no plan and an `OperationOutcome` entry saying why.
+// For a stand-alone drug plan in CMS's Part D file the entry names its drug plan's id
+// (`DrugPlan-S5743-001-000`), which `GET /v1/fhir/r4/InsurancePlan/{id}` reads.
+//
+// A Medicare Advantage plan with Part D names its Part D formulary on its coverage, in the
+// FormularyReference extension of HL7's Da Vinci US Drug Formulary guide. When the formulary could
+// not be read, the plans are answered without it and an `OperationOutcome` entry says so.
+//
+// `type=DRUGPOL` finds Medicare Part D formularies instead of plans, each as Da Vinci's Formulary,
+// from CMS's monthly file: by `identifier` (CMS's formulary id, `00027002`), a form of `name` or
+// `_id`, or alone for every formulary, in order of id. It refuses the parameters that find plans by
+// where they are sold or to whom. A formulary search is counted as Pharmacy Benefits.
 //
 // GET /v1/fhir/r4/InsurancePlan (searchInsurancePlan):
 // https://docs.haau3.com/api-reference/medical-benefits/find-a-plan
@@ -1973,11 +2198,28 @@ func (c *Client) SearchLocation(ctx context.Context, params SearchLocationParams
 	return call(ctx, c, &opSearchLocation, nil, query, err, nil, decodeAs[fhir.Bundle], opts)
 }
 
+// SearchMedicationKnowledge: Find drugs any Part D formulary lists.
+//
+// Search the drugs the Medicare Part D formularies in CMS's monthly file list, each as the
+// FormularyDrug of HL7's Da Vinci US Drug Formulary guide, 2.1.0 (a `MedicationKnowledge`): its
+// RxNorm code and name, then each dose form group RxNorm puts it in, named from haau3's RxNorm
+// release. A search needs `code`, `drug-name` or `_id`. `code` matches a drug's own code or one of
+// its groups', and `drug-name` the start of either's name. To find the formularies a drug is on,
+// search `Basic` by `subject`.
+//
+// GET /v1/fhir/r4/MedicationKnowledge (searchMedicationKnowledge):
+// https://docs.haau3.com/api-reference/pharmacy-benefits/find-drugs-any-part-d-formulary-lists
+func (c *Client) SearchMedicationKnowledge(ctx context.Context, params SearchMedicationKnowledgeParams, opts ...Option) (*fhir.Bundle, error) {
+	query, err := params.query()
+	return call(ctx, c, &opSearchMedicationKnowledge, nil, query, err, nil, decodeAs[fhir.Bundle], opts)
+}
+
 // SearchOrganization: Find organizations, payers and networks.
 //
 // Search `Organization` by name, NPI, parent (`partof`) or type. `type=ntwk` lists the insurance
-// networks the directory holds and `type=pay` its payers; any other type, `active` and the address
-// parameters narrow a search but cannot stand alone.
+// networks the directory holds and `type=pay` its payers; `type=pharmacy` searches pharmacies'
+// organizations, below; any other type, `active` and the address parameters narrow a search of the
+// directory but cannot stand alone.
 //
 // The directory records networks by the text of their type rather than a code. This service
 // searches that text for `type=ntwk` and confirms every answer is a network; if the directory
@@ -1986,6 +2228,33 @@ func (c *Client) SearchLocation(ctx context.Context, params SearchLocationParams
 // An NPI search can return a parent organization beside the practice, when the parent lists the NPI
 // among several. `_revinclude` brings the roles, affiliations, locations and endpoints that point
 // at each match, up to 100 per page.
+//
+// **Pharmacies' organizations**: `type=pharmacy`, HL7's organization type, bare or as
+// `http://terminology.hl7.org/CodeSystem/organization-type|pharmacy`, finds pharmacies'
+// organizations, from the same records as a pharmacy search on `HealthcareService`: each match is
+// `Organization-pharmacy-{NPI}`, the record a read of that id returns. It needs any one of:
+// `address-postalcode` (a ZIP code or its first two or more digits), `address-state`, `name` or
+// `identifier`; `address-city` narrows a search by state. An address matches the pharmacy's store
+// only, never a mailing or billing address, and a name matches its name or a name it does business
+// as. Without `active`, active and deactivated pharmacies are both returned, each marked. `partof`,
+// `_id`, `_include` and `_revinclude` are refused on it: for a pharmacy's service and store, search
+// `HealthcareService?service-category=pharm` with `_include=HealthcareService:organization` and
+// `_include=HealthcareService:location`.
+//
+// Results come in one fixed order, the pharmacy's name ignoring case and then its NPI, the same on
+// every page, and the searchset carries `total`. A continuation goes on in that order from the last
+// pharmacy shown, so the weekly update does not cut a search short. Pharmacies come from NPPES,
+// CMS's NPI Registry, through CMS's monthly and weekly files, updated weekly. Each resource's
+// `meta.source` names the CMS file its record came from, which may no longer open once CMS removes
+// it, and its `lastSourceSync` extension on `meta` the last day of NPPES data the answer holds.
+// Each pharmacy is found and served at its primary practice address. A pharmacy's three ids, its
+// service's, its organization's (`Organization-pharmacy-{NPI}`) and its store's, are read back from
+// the same records, so a search and a read return the same record; they would change if pharmacies
+// were ever served from CMS's National Provider Directory. `Organization-{NPI}` is the directory's
+// own record of an organization. A pharmacy NPPES lists as deactivated is served marked `active:
+// false`, with its deactivation date, if it was deactivated since NPPES's November 2026 monthly
+// file, and `active=true` asks for active pharmacies only. A pharmacy's ids are read by id; the
+// directory's own searches refuse them.
 //
 // A Medicare Part D plan's pharmacy networks are read by id, and no `Organization` search lists
 // them: `type=ntwk` lists the directory's own networks. A Part D plan names up to four networks,
@@ -2282,6 +2551,11 @@ func (BatchCalls) ListInsurancePlanCounties(params ListInsurancePlanCountiesPara
 	return newCall(&opListInsurancePlanCounties, nil, query, err, nil, decodeAs[fhir.Parameters])
 }
 
+// ReadBasic is Client.ReadBasic as an entry of a batch, sent by Client.Batch.
+func (BatchCalls) ReadBasic(id string) *Call[*fhir.Basic] {
+	return newCall(&opReadBasic, []string{id}, nil, nil, nil, decodeAs[fhir.Basic])
+}
+
 // ReadEndpoint is Client.ReadEndpoint as an entry of a batch, sent by Client.Batch.
 func (BatchCalls) ReadEndpoint(id string) *Call[*fhir.Endpoint] {
 	return newCall(&opReadEndpoint, []string{id}, nil, nil, nil, decodeAs[fhir.Endpoint])
@@ -2301,6 +2575,12 @@ func (BatchCalls) ReadInsurancePlan(id string) *Call[*fhir.InsurancePlan] {
 // ReadLocation is Client.ReadLocation as an entry of a batch, sent by Client.Batch.
 func (BatchCalls) ReadLocation(id string) *Call[*fhir.Location] {
 	return newCall(&opReadLocation, []string{id}, nil, nil, nil, decodeAs[fhir.Location])
+}
+
+// ReadMedicationKnowledge is Client.ReadMedicationKnowledge as an entry of a batch, sent by
+// Client.Batch.
+func (BatchCalls) ReadMedicationKnowledge(id string) *Call[*fhir.MedicationKnowledge] {
+	return newCall(&opReadMedicationKnowledge, []string{id}, nil, nil, nil, decodeAs[fhir.MedicationKnowledge])
 }
 
 // ReadOrganization is Client.ReadOrganization as an entry of a batch, sent by Client.Batch.
@@ -2339,6 +2619,12 @@ func (BatchCalls) ReadSlot(id string) *Call[*fhir.Slot] {
 	return newCall(&opReadSlot, []string{id}, nil, nil, nil, decodeAs[fhir.Slot])
 }
 
+// SearchBasic is Client.SearchBasic as an entry of a batch, sent by Client.Batch.
+func (BatchCalls) SearchBasic(params SearchBasicParams) *Call[*fhir.Bundle] {
+	query, err := params.query()
+	return newCall(&opSearchBasic, nil, query, err, nil, decodeAs[fhir.Bundle])
+}
+
 // SearchEndpoint is Client.SearchEndpoint as an entry of a batch, sent by Client.Batch.
 func (BatchCalls) SearchEndpoint(params SearchEndpointParams) *Call[*fhir.Bundle] {
 	query, err := params.query()
@@ -2362,6 +2648,13 @@ func (BatchCalls) SearchInsurancePlan(params SearchInsurancePlanParams) *Call[*f
 func (BatchCalls) SearchLocation(params SearchLocationParams) *Call[*fhir.Bundle] {
 	query, err := params.query()
 	return newCall(&opSearchLocation, nil, query, err, nil, decodeAs[fhir.Bundle])
+}
+
+// SearchMedicationKnowledge is Client.SearchMedicationKnowledge as an entry of a batch, sent by
+// Client.Batch.
+func (BatchCalls) SearchMedicationKnowledge(params SearchMedicationKnowledgeParams) *Call[*fhir.Bundle] {
+	query, err := params.query()
+	return newCall(&opSearchMedicationKnowledge, nil, query, err, nil, decodeAs[fhir.Bundle])
 }
 
 // SearchOrganization is Client.SearchOrganization as an entry of a batch, sent by Client.Batch.
