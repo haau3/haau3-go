@@ -88,8 +88,8 @@ func TestEveryBatchableOperationAnswersInOneBatch(t *testing.T) {
 			batchable = append(batchable, ex)
 		}
 	}
-	if len(probes) != 34 {
-		t.Fatalf("%d operations can go in a batch; the spec's are 34", len(probes))
+	if len(probes) != 38 {
+		t.Fatalf("%d operations can go in a batch; the spec's are 38", len(probes))
 	}
 	rec := record(reply{handle: specHandler})
 	c := testClient(t, rec)
@@ -163,8 +163,8 @@ func TestTheClientSurfaceIsTheSpecsOperations(t *testing.T) {
 		t.Errorf("Client's methods are\n%v\nnot\n%v", got, want)
 	}
 	calls := reflect.TypeFor[BatchCalls]()
-	if calls.NumMethod() != 34 {
-		t.Errorf("Calls makes %d kinds of entry, not 34", calls.NumMethod())
+	if calls.NumMethod() != 38 {
+		t.Errorf("Calls makes %d kinds of entry, not 38", calls.NumMethod())
 	}
 	for i := range calls.NumMethod() {
 		if slices.Contains(notInABatch, calls.Method(i).Name) {
