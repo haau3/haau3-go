@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.6](https://github.com/haau3/haau3-go/compare/v0.4.5...v0.4.6) (2026-12-08)
+
+
+### Features
+
+* pharmacy views, a HealthcareService search helper that sends both includes, and Outcomes ([#89](https://github.com/haau3/haau3-go/issues/89)) ([6076605](https://github.com/haau3/haau3-go/commit/60766050e762957952f843b7f85f526c3b046bbe))
+* the API's spec at 1.0.0-preview.49 ([#91](https://github.com/haau3/haau3-go/issues/91)) ([4ca1b75](https://github.com/haau3/haau3-go/commit/4ca1b7538752edc886971622826fca8c7988d993))
+
+
+### Bug Fixes
+
+* the API's spec at 1.0.0-preview.45 ([#88](https://github.com/haau3/haau3-go/issues/88)) ([86f9f18](https://github.com/haau3/haau3-go/commit/86f9f189d851012d8ea3c30568e2d4f8cd67fe02))
+
 ## [0.4.5](https://github.com/haau3/haau3-go/compare/v0.4.4...v0.4.5) (2026-11-30)
 
 
